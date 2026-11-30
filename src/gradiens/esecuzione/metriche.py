@@ -13,6 +13,7 @@ from gradiens.fonti import Candidata
 @dataclass
 class Avanzamento:
     esecuzione_id: int
+    solo: list[str] | None = None  # fonti scelte ("siti", "youtube", "arxiv"); None: tutte
     fase: str = "raccolta"
     fatti: int = 0
     totale: int = 0

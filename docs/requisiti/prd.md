@@ -153,7 +153,7 @@ Gradiens è un'applicazione personale, con un solo utente. Raccoglie contenuti d
 **Avvio**
 
 - `ESE-01` Un'**esecuzione** si avvia in quattro modi:
-  - dal bottone in dashboard;
+  - dal bottone in dashboard. Nella Home si scelgono le sorgenti da raccogliere (Siti web, YouTube, arXiv; all'inizio tutte); nelle pagine Notizie il bottone raccoglie solo la sorgente della pagina, per esempio per ripetere YouTube dopo un blocco (`YT-06`). Resoconto, Home e messaggio Telegram dicono quando un'esecuzione ha raccolto solo alcune sorgenti. Le pagine aperte vedono partire anche l'esecuzione programmata: l'avanzamento e il sottotitolo di Home e pagine Notizie si aggiornano da soli (aggiunto il 30 nov);
   - dalla CLI;
   - dal comando `/aggiorna` del bot Telegram;
   - dalla programmazione giornaliera, il cui orario si configura nelle Impostazioni (predefinito alle 7:00, nell'ora del PC). La programmazione la gestisce l'applicazione stessa mentre è in funzione, e si può mettere in pausa (`TG-10`). Se all'orario Gradiens non era in funzione, l'esecuzione si recupera appena parte: se l'orario di oggi è già passato e da allora non è partita nessuna esecuzione, di qualunque tipo, se ne avvia una, una sola anche dopo più giorni di spegnimento. Non conta un'esecuzione fallita per mancanza di rete: l'esecuzione aspetta la rete fino a 15 minuti, e se fallisce lo stesso la giornata si recupera al successivo avvio di Gradiens. Con la programmazione in pausa non si recupera niente. Al ritorno all'ora solare un orario tra le 2:00 e le 2:59 si ripete, ma l'esecuzione parte una volta sola.

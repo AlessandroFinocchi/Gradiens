@@ -105,6 +105,8 @@ def _riepilogo(ultima: dict) -> str:
         righe.append(f"Motivo: {ultima['motivo']}")
     m = ultima.get("metriche") or {}
     nomi = {"arxiv": "arXiv", "youtube": "YouTube", "siti": "Siti web"}
+    if m.get("solo"):
+        righe.append("Solo: " + ", ".join(nomi.get(f, f) for f in m["solo"]) + ".")
     for fonte, c in (m.get("fonti") or {}).items():
         righe.append(
             f"{nomi.get(fonte, fonte)}: {c['esaminate']} esaminate, {c['scartate_prefiltro']} scartate dal pre-filtro, "

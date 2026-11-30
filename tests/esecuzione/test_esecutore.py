@@ -380,6 +380,42 @@ def test_video_bloccati_da_youtube_si_riprovano_anche_fuori_dal_feed(sessioni):
         assert notizie.da_riprovare(s, notizie.adesso() - timedelta(days=7)) == []
 
 
+def test_esecuzione_solo_delle_fonti_scelte(sessioni):
+    """Per ripetere solo YouTube dopo un blocco: arXiv non si legge e le metriche dicono quali fonti."""
+    with sessioni() as s:
+        impostazioni.aggiungi_canale(s, "UC" + "a" * 22, "Lab di Sicurezza")
+    video = candidata("sicurezza-alta-video")
+    video.tipo, video.url, video.fonte = "video", "https://www.youtube.com/watch?v=abc", "Lab di Sicurezza"
+
+    async def arxiv_vietato(client, categorie, dal):
+        raise AssertionError("arXiv non era tra le fonti scelte")
+
+    async def raccogli_yt(client, canale, dal):
+        return [video]
+
+    async def completa(client, c):
+        return c
+
+    fonti = {
+        "arxiv": SimpleNamespace(raccogli=arxiv_vietato),
+        "youtube": SimpleNamespace(raccogli=raccogli_yt, completa=completa),
+    }
+
+    async def prova():
+        esecutore = Esecutore(sessioni, fabbrica_provider=lambda n: Finto(risponditore), fonti=fonti)
+        esecutore.avvia("dashboard", ["youtube"])
+        assert esecutore.avanzamento.solo == ["youtube"]
+        await esecutore.attendi()
+
+    asyncio.run(prova())
+    with sessioni() as s:
+        esecuzione = s.scalars(select(Esecuzione)).one()
+        metriche = json.loads(esecuzione.metriche)
+        assert esecuzione.stato == "completata" and metriche["solo"] == ["youtube"]
+        assert set(metriche["fonti"]) == {"youtube"}
+        assert [n.url for n in s.scalars(select(Notizia))] == [video.url]
+
+
 def test_siti_stato_guasti_e_rigenerazione_dopo_tre(sessioni):
     from gradiens.dati import siti as dati_siti
     from gradiens.dati.modelli import Sito

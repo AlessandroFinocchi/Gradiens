@@ -13,6 +13,7 @@
         <h1>Esecuzione {{ e.avviata_il|data_relativa }}</h1>
         <div class="riga-info" style="margin-top: 4px">
           <span>avviata da: {{ AVVIATA_DA.get(e.avviata_da, e.avviata_da) }}</span>
+          {% if r.solo %}<span>solo {{ r.solo|map("fonte")|join(", ") }}</span>{% endif %}
           <span>durata {{ r.durata_s|durata }}</span>
           {{ stato_esecuzione(e) }}
         </div>

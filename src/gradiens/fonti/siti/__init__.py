@@ -110,6 +110,7 @@ async def raccogli(
     guasti: list[str] = []
     usate: list[str] = []
     riuscita = bloccata = feed_fermo = False
+    pubblicate: dict[str, datetime] = {}  # dal feed: le date di pubblicazione note (`Raccolta.pubblicate`)
     for nome, strategia in STRATEGIE.items():
         if nome not in profilo.strategie:
             continue
@@ -117,7 +118,13 @@ async def raccogli(
         guasti += r.guasti
         riuscita |= r.riuscita
         bloccata |= r.bloccata
-        nuove = [c for c in r.candidate if not profilo.escluso(c.url)]
+        nuove = [
+            replace(c, pubblicata_il=pubblicate[c.url], data_incerta=False) if c.url in pubblicate else c
+            for c in r.candidate
+            if not profilo.escluso(c.url)
+        ]
+        nuove = [c for c in nuove if c.data_incerta or nella_finestra(c.pubblicata_il, dal)]
+        pubblicate |= r.pubblicate
         recente = r.piu_recente is not None and nella_finestra(r.piu_recente, inizio_finestra or dal)
         if nome == "feed" and r.riuscita and not nuove and not recente:
             feed_fermo = True  # da confermare: lo è se una strategia successiva trova articoli recenti

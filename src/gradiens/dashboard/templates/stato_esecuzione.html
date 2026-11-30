@@ -2,3 +2,13 @@
 {% macro stato_esecuzione(e) -%}
 <span class="stato{% if e.stato == 'completata' %} ok{% elif e.stato == 'fallita' %} errore{% endif %}">{{ e.stato | replace("_", " ") }}</span>
 {%- endmacro %}
+
+{# Stato dell'esecuzione nel sottotitolo di Home e Notizie, aggiornato con l'avanzamento (avanzamento.html, oob):
+   tutte le pagine aperte dicono la stessa cosa, anche quando l'esecuzione parte da sola. Inizia con " · ". #}
+{% macro esecuzione_in_testata(avanzamento, ultima, con_ultima, oob=false) -%}
+<span id="esecuzione-testata"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {%- if avanzamento %} · esecuzione in corso{% if avanzamento.solo %} ({{ avanzamento.solo|map("fonte")|join(", ") }}){% endif %}
+  {%- elif con_ultima and ultima %} · ultima esecuzione {{ ultima.avviata_il|data_relativa }}{% if ultima.stato != "completata" %} ({{ ultima.stato | replace("_", " ") }}){% endif %}
+  {%- endif -%}
+</span>
+{%- endmacro %}

@@ -220,6 +220,29 @@ def test_feed_fermo_mentre_la_sitemap_ha_articoli_recenti(sito):
     assert "https://www.chipsandcheese.com/post-sitemap-vecchia.xml" not in s.richieste
 
 
+def test_un_articolo_vecchio_ritoccato_non_torna_nuovo_dalla_sitemap(sito):
+    """chipsandcheese.com, 30 nov: il feed dice 19 ottobre, la sitemap ha lastmod 29 novembre (ultima modifica).
+    Vale la data di pubblicazione del feed, quindi l'articolo è fuori finestra."""
+    feed = """<rss version="2.0"><channel><title>t</title>
+      <item><title>Vera</title><link>https://chipsandcheese.com/p/nvidia-veras-system-architecture</link>
+        <pubDate>Mon, 19 Oct 2026 18:26:50 GMT</pubDate></item>
+    </channel></rss>"""
+    sitemap = """<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+      <url><loc>https://chipsandcheese.com/p/nvidia-veras-system-architecture</loc><lastmod>2026-11-29</lastmod></url>
+      <url><loc>https://chipsandcheese.com/p/qualcomms-oryon-3-reaches-the-top</loc><lastmod>2026-11-26</lastmod></url>
+    </urlset>"""
+    s = sito({"https://chipsandcheese.com/feed": feed, "https://chipsandcheese.com/sitemap.xml": sitemap})
+    profilo = Profilo(
+        url="https://chipsandcheese.com/",
+        perimetro="chipsandcheese.com",
+        feed=["https://chipsandcheese.com/feed"],
+        sitemap=["https://chipsandcheese.com/sitemap.xml"],
+        strategie=["feed", "sitemap"],
+    )
+    esito = s.esegui(raccogli, profilo, datetime(2026, 11, 22))
+    assert [c.url for c in esito.candidate] == ["https://chipsandcheese.com/p/qualcomms-oryon-3-reaches-the-top"]
+
+
 def test_data_incerta_dai_metadati_della_pagina_o_resta_incerta(sito):
     feed = """<rss version="2.0"><channel><title>t</title>
       <item><title>Con metadati</title><link>https://sito.it/articolo-con-metadati-della-pagina</link></item>

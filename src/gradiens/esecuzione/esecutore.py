@@ -73,14 +73,15 @@ class Esecutore:
         self._compito: asyncio.Task | None = None
         self.al_termine: Callable[[int], Awaitable[None]] | None = None  # es. messaggio Telegram (TG-03)
 
-    def avvia(self, avviata_da: str) -> int:
+    def avvia(self, avviata_da: str, solo: list[str] | None = None) -> int:
         """Crea l'esecuzione e la fa partire in sottofondo. Nessun `await` prima del controllo:
-        nel ciclo asyncio controllo e prenotazione sono quindi atomici."""
+        nel ciclo asyncio controllo e prenotazione sono quindi atomici. `solo`: le fonti da raccogliere ("siti",
+        "youtube", "arxiv"), per esempio per ripetere solo YouTube dopo un blocco; None: tutte."""
         if self.avanzamento is not None:
             raise GiaInCorso("Esecuzione già in corso.")
         with self._sessioni() as s:
             id = esecuzioni.inizia(s, avviata_da).id
-        self.avanzamento = Avanzamento(esecuzione_id=id)
+        self.avanzamento = Avanzamento(esecuzione_id=id, solo=list(solo) if solo else None)
         self._compito = asyncio.create_task(self._esegui(id))
         return id
 
@@ -128,6 +129,8 @@ class Esecutore:
                 "fonti": {nome: asdict(c) for nome, c in metriche.fonti.items()},
                 "token": metriche.token,
             }
+            if self.avanzamento.solo:
+                dati["solo"] = self.avanzamento.solo
             if metriche.versione_llm:
                 dati["versione_llm"] = metriche.versione_llm
             registrata = await self._termina(id, stato, dati, motivo)
@@ -185,11 +188,13 @@ class Esecutore:
 
         async with httpx.AsyncClient(follow_redirects=True) as client:
             # Raccolta (ESE-03): solo la finestra, senza le notizie già viste (ESE-07) né i doppioni.
-            trovate = await raccogli(client, s, self._fonti, dal, imp.finestra_giorni, m, coperture)
+            solo = self.avanzamento.solo
+            trovate = await raccogli(client, s, self._fonti, dal, imp.finestra_giorni, m, coperture, solo)
             # Le notizie rimandate da un blocco della fonte, anche se nel frattempo sono uscite dal feed.
             trovate = [
                 Candidata(r.tipo, r.url, r.fonte, r.titolo, r.sommario, "", r.pubblicata_il)
                 for r in notizie.da_riprovare(s, dal)
+                if not solo or FONTE_DI_TIPO[r.tipo] in solo
             ] + trovate
             viste = notizie.gia_viste(s, [c.url for c in trovate])
             nuove = list({c.url: c for c in trovate if c.url not in viste}.values())

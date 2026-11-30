@@ -117,6 +117,17 @@ def test_messaggio_di_fine_esecuzione(ambiente):
     assert len(tastiera.inline_keyboard) == 4
 
 
+def test_esecuzione_solo_di_youtube_nel_messaggio(ambiente):
+    client, id = ambiente
+    with client.app.state.sessioni() as s:
+        esecuzioni.termina(s, id, "completata", {"solo": ["youtube"], "fonti": {"youtube": {"esaminate": 3}}})
+    b, inviati = bot_di(client)
+    asyncio.run(b.invia_esecuzione(id))
+    testo = inviati[0][1]
+    assert " · solo YouTube" in testo.splitlines()[0]
+    assert "arXiv" not in testo and "Siti web" not in testo  # niente "nessuna notizia nuova" per le fonti non raccolte
+
+
 def test_comandi(ambiente):
     client, _ = ambiente
     esecutore = EsecutoreFinto()

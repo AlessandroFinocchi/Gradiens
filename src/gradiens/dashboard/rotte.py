@@ -343,23 +343,65 @@ def cuore(request: Request, s: Sessione, id: int):
 # ---------- Esecuzione dalla dashboard (ESE-01) ----------
 
 
+def _sezione(sezione: str | None) -> str | None:
+    """La pagina Notizie da cui arriva la richiesta: il suo bottone raccoglie solo quella fonte. None: la Home."""
+    if sezione is not None and sezione not in FONTI:
+        raise HTTPException(404, "Fonte inesistente")
+    return sezione
+
+
 @router.post("/esecuzione", response_class=HTMLResponse)
-async def avvia_esecuzione(request: Request):
+async def avvia_esecuzione(
+    request: Request, s: Sessione, sezione: str | None = None, fonte: Annotated[list[str] | None, Form()] = None
+):
+    """Dalla Home con le fonti scelte, da una pagina Notizie con la sua sola fonte (es. YouTube dopo un blocco)."""
+    sezione = _sezione(sezione)
+    solo = [sezione] if sezione else [f for f in FONTI if f in (fonte or [])]
+    if not solo:
+        return frammento(
+            request,
+            "avanzamento",
+            risposta=True,
+            ultima=esecuzioni.ultima(s),
+            sezione=sezione,
+            errore="Scegli almeno una fonte.",
+        )
     try:
-        request.app.state.esecutore.avvia("dashboard")
+        request.app.state.esecutore.avvia("dashboard", None if len(solo) == len(FONTI) else solo)
     except GiaInCorso:
         pass  # ESE-02: si mostra l'avanzamento di quella già in corso
-    return frammento(request, "avanzamento", avanzamento=request.app.state.esecutore.avanzamento)
+    risposta = frammento(
+        request,
+        "avanzamento",
+        risposta=True,
+        avanzamento=request.app.state.esecutore.avanzamento,
+        ultima=esecuzioni.ultima(s),
+        sezione=sezione,
+    )
+    risposta.headers["HX-Trigger"] = json.dumps({"esecuzione-iniziata": True})
+    return risposta
 
 
 @router.get("/esecuzione/avanzamento", response_class=HTMLResponse)
-def avanzamento(request: Request, s: Sessione):
+def avanzamento(request: Request, s: Sessione, sezione: str | None = None, in_corso: bool = False):
+    """Ogni 2 secondi durante un'esecuzione (`in_corso`), ogni 10 senza: così le pagine già aperte vedono partire
+    anche quella programmata."""
+    sezione = _sezione(sezione)
     attuale = request.app.state.esecutore.avanzamento
+    if attuale is None and not in_corso:
+        return Response(status_code=204)  # niente di nuovo: bottone e fonti scelte restano come sono
     risposta = frammento(
-        request, "avanzamento", avanzamento=attuale, ultima=esecuzioni.ultima(s), mostra_esito=attuale is None
+        request,
+        "avanzamento",
+        risposta=True,
+        avanzamento=attuale,
+        ultima=esecuzioni.ultima(s),
+        mostra_esito=attuale is None,
+        sezione=sezione,
     )
-    if attuale is None:  # finita: la pagina ricarica l'elenco
-        risposta.headers["HX-Trigger"] = json.dumps({"esecuzione-finita": True})
+    if attuale is None or not in_corso:  # finita o appena partita: la pagina ricarica l'elenco o la Home
+        evento = "esecuzione-finita" if attuale is None else "esecuzione-iniziata"
+        risposta.headers["HX-Trigger"] = json.dumps({evento: True})
     return risposta
 
 

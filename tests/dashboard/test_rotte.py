@@ -458,12 +458,48 @@ def test_proposta_di_raffinamento_nelle_impostazioni(dati):
 
 def test_avanzamento_dell_esecuzione(dati):
     dati.app.state.esecutore.avanzamento = Avanzamento(esecuzione_id=1, fase="valutazione", fatti=3, totale=8)
-    in_corso = dati.post("/esecuzione", headers=HTMX)  # già in corso: mostra l'avanzamento (ESE-02)
-    assert "valutazione 3 di 8" in in_corso.text and 'hx-trigger="every 2s"' in in_corso.text
+    in_corso = dati.post("/esecuzione", data={"fonte": ["siti", "youtube", "arxiv"]}, headers=HTMX)
+    assert "valutazione 3 di 8" in in_corso.text and 'hx-trigger="every 2s"' in in_corso.text  # già in corso (ESE-02)
     dati.app.state.esecutore.avanzamento = None
-    finita = dati.get("/esecuzione/avanzamento")
+    finita = dati.get("/esecuzione/avanzamento?in_corso=1")
     assert "esecuzione-finita" in finita.headers["HX-Trigger"]
     assert "Avvia esecuzione" in finita.text
+
+
+def test_le_pagine_aperte_vedono_partire_l_esecuzione_programmata(dati):
+    """Senza esecuzione il bottone chiede ogni 10 secondi: risposta vuota finché non ne parte una, poi l'avanzamento
+    e lo stato nel sottotitolo, uguale in tutte le pagine."""
+    assert 'hx-trigger="every 10s"' in dati.get("/notizie/youtube").text
+    assert dati.get("/esecuzione/avanzamento?sezione=youtube").status_code == 204
+    dati.app.state.esecutore.avanzamento = Avanzamento(esecuzione_id=1, solo=["youtube"], fase="raccolta")
+    partita = dati.get("/esecuzione/avanzamento?sezione=youtube")
+    assert "esecuzione-iniziata" in partita.headers["HX-Trigger"]
+    assert 'id="esecuzione-testata" hx-swap-oob="true"> · esecuzione in corso (YouTube)' in partita.text
+    for pagina in ("/", "/notizie/siti"):
+        testo = dati.get(pagina).text
+        assert '<span id="esecuzione-testata"> · esecuzione in corso (YouTube)</span>' in testo
+        assert testo.count('id="esecuzione-testata"') == 1  # nella pagina intera solo nel sottotitolo
+
+
+@pytest.mark.parametrize(
+    "indirizzo, dati_form, solo",
+    [
+        ("/esecuzione", {"fonte": ["siti", "youtube", "arxiv"]}, None),  # Home, tutte le fonti
+        ("/esecuzione", {"fonte": ["arxiv", "youtube"]}, ["youtube", "arxiv"]),  # Home, fonti scelte
+        ("/esecuzione?sezione=youtube", {}, ["youtube"]),  # pagina Notizie di YouTube
+    ],
+)
+def test_esecuzione_solo_delle_fonti_scelte(dati, monkeypatch, indirizzo, dati_form, solo):
+    avviate = []
+    monkeypatch.setattr(dati.app.state.esecutore, "avvia", lambda da, fonti=None: avviate.append((da, fonti)))
+    dati.post(indirizzo, data=dati_form, headers=HTMX)
+    assert avviate == [("dashboard", solo)]
+
+
+def test_esecuzione_senza_fonti_scelte(dati, monkeypatch):
+    monkeypatch.setattr(dati.app.state.esecutore, "avvia", lambda *_: pytest.fail("non deve partire"))
+    assert "Scegli almeno una fonte." in dati.post("/esecuzione", headers=HTMX).text
+    assert dati.post("/esecuzione?sezione=altro", headers=HTMX).status_code == 404
 
 
 def test_impostazioni_canali_youtube(dati, monkeypatch):

@@ -47,11 +47,13 @@ document.addEventListener("tema-cambiato", (e) => {
   else document.documentElement.setAttribute("data-theme", tema);
 });
 
-// Fine di un'esecuzione: si ricarica la parte della pagina che ne dipende (elenco delle notizie o Home).
-document.addEventListener("esecuzione-finita", () => {
-  const parte = document.querySelector("#elenco, #home");
-  if (parte) htmx.ajax("GET", location.href, { target: `#${parte.id}`, select: `#${parte.id}`, swap: "outerHTML" });
-});
+// Inizio e fine di un'esecuzione: si ricarica la parte della pagina che ne dipende (elenco delle notizie o Home).
+for (const evento of ["esecuzione-iniziata", "esecuzione-finita"]) {
+  document.addEventListener(evento, () => {
+    const parte = document.querySelector("#elenco, #home");
+    if (parte) htmx.ajax("GET", location.href, { target: `#${parte.id}`, select: `#${parte.id}`, swap: "outerHTML" });
+  });
+}
 
 // Pannello di fonti e interessi (decisione 69): a destra sempre aperto; su schermi stretti sta sopra l'elenco e
 // parte chiuso per non coprirlo. Si riallinea quando la finestra cambia larghezza. Stessa soglia di stile.css.

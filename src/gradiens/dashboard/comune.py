@@ -134,6 +134,7 @@ modelli.env.filters.update(
     data_lunga=data_lunga,
     data_relativa=data_relativa,
     durata=durata,
+    fonte=lambda nome: FONTI[nome][1] if nome in FONTI else nome,
     migliaia=migliaia,
     token_brevi=token_brevi,
 )

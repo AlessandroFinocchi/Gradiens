@@ -25,17 +25,20 @@ async def raccogli(
     finestra_giorni: int,
     m: Metriche,
     coperture: dict[int, dati_siti.Copertura],
+    solo: list[str] | None = None,
 ) -> list[Candidata]:
-    """Tutte le fonti in parallelo: una fonte irraggiungibile non ferma le altre."""
+    """Tutte le fonti in parallelo (o solo quelle di `solo`): una fonte irraggiungibile non ferma le altre."""
     compiti = []  # (tipo, nome per il resoconto, coroutine)
-    if categorie := impostazioni.categorie_arxiv(s):
+    if (not solo or "arxiv" in solo) and (categorie := impostazioni.categorie_arxiv(s)):
         compiti.append(("arxiv", "arXiv", fonti["arxiv"].raccogli(client, categorie, dal)))
-    for canale in impostazioni.canali_youtube(s):
+    for canale in impostazioni.canali_youtube(s) if not solo or "youtube" in solo else []:
         compiti.append(
             ("video", canale.nome, fonti["youtube"].raccogli(client, youtube.Canale(canale.id, canale.nome), dal))
         )
-    for sito in dati_siti.elenca(s):
+    for sito in dati_siti.elenca(s) if not solo or "siti" in solo else []:
         compiti.append(("sito", sito.url, raccogli_sito(client, s, fonti, sito, dal, finestra_giorni, m, coperture)))
+    if not compiti and solo:
+        raise ValueError("Nessuna fonte configurata tra quelle scelte (Impostazioni).")
     if not compiti:
         raise ValueError("Serve almeno una fonte: un sito, un canale YouTube o una categoria arXiv (Impostazioni).")
 

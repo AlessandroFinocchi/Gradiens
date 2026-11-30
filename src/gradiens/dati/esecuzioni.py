@@ -102,6 +102,7 @@ def riepilogo(esecuzione: Esecuzione) -> dict:
         "problemi": tutti("problemi"),
         "escluse": tutti("notizie_escluse"),
         "versione_llm": m.get("versione_llm"),
+        "solo": m.get("solo"),  # fonti scelte per un'esecuzione parziale (es. solo YouTube); None: tutte
     }
 
 

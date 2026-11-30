@@ -54,13 +54,17 @@ def fine_esecuzione(
 ) -> tuple[str, list[Notizia]]:
     """TG-03, TG-04, ESE-13: testo del messaggio e notizie numerate, nell'ordine dei bottoni ❤️. `dashboard` è
     l'indirizzo da fuori casa, solo con l'accesso attivo (ADR 0013)."""
+    solo = r.get("solo")
     righe = [
         f"<b>Esecuzione {escape(e.stato)}</b> · {_quando(e)} · avviata da: {AVVIATA_DA.get(e.avviata_da, e.avviata_da)}"
+        + (f" · solo {', '.join(FONTI[f][1] for f in solo if f in FONTI)}" if solo else "")
     ]
     if e.motivo:
         righe.append(f"Motivo: {escape(e.motivo)}")
     numerate: list[Notizia] = []
     for gruppo, elenco in gruppi.items():
+        if solo and gruppo not in solo:  # un'esecuzione solo di YouTube non dice "nessuna notizia nuova" per gli altri
+            continue
         righe.append(f"\n{ICONE[gruppo]} <b>{FONTI[gruppo][1]}</b>")
         if not elenco:
             righe.append("nessuna notizia nuova")

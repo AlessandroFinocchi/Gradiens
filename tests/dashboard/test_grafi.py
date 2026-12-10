@@ -1,10 +1,11 @@
 """Pagina Grafi (GRA-10), "Aggiungi a un grafo" (GRA-07) e note (GRA-15) nella dashboard."""
 
 import json
+from datetime import timedelta
 
 import pytest
 
-from gradiens.dati import grafi
+from gradiens.dati import grafi, notizie
 from gradiens.dati.modelli import Notizia, SezioneGrafo
 from gradiens.dati.notizie import adesso
 from tests.dashboard.test_da_fuori_casa import HTMX, da_fuori
@@ -87,15 +88,56 @@ def test_nota_salvata_ripulita_e_mostrata_nella_pagina(con_notizia):
     assert c.post("/notizie/9999/nota", data={"testo": "x"}).status_code == 404
 
 
-def test_da_fuori_casa_si_crea_e_si_scrive_ma_non_si_elimina(con_notizia):
+def test_da_fuori_casa_si_crea_e_si_aggiunge_ma_non_si_toglie(con_notizia):
+    """ACC-18 (GRA-09, ADR 0013): da fuori casa si crea un grafo e vi si aggiunge una notizia; togliere la notizia, una
+    freccia, una sezione o il grafo viene rifiutato e il grafo resta com'era."""
     remoto = da_fuori(con_notizia.app)
     with con_notizia.app.state.sessioni() as s:
-        notizia = s.query(Notizia).one().id
+        a = s.query(Notizia).one().id
+        altra = Notizia(
+            tipo="arxiv",
+            url="x",
+            fonte="cs.CR",
+            titolo="Paper",
+            riassunto="r",
+            pubblicata_il=adesso(),
+            scoperta_il=adesso(),
+        )
+        s.add(altra)
+        s.commit()
+        b = altra.id
     creato = remoto.post("/grafi", data={"nome": "Dal telefono"})
-    id = creato.headers["HX-Redirect"].removeprefix("/grafi/")
-    assert remoto.post(f"/notizie/{notizia}/nota", data={"testo": "<p>nota</p>"}).status_code == 204
+    id = int(creato.headers["HX-Redirect"].removeprefix("/grafi/"))
+    assert "Aggiunta al grafo" in remoto.post(f"/notizie/{a}/aggiungi-a-grafo", data={"grafo": id}).text
+    assert remoto.post(f"/grafi/{id}/notizie", json={"notizia": b}).status_code == 200
+    sezione = int(remoto.post(f"/grafi/{id}/sezioni", json={}).json()["sezioni"][0]["id"][1:])
+    stato = remoto.post(f"/grafi/{id}/collegamenti", json={"da": a, "a": b}).json()
+    freccia = int(stato["collegamenti"][0]["id"][1:])
+    assert remoto.post(f"/notizie/{a}/nota", data={"testo": "<p>nota</p>"}).status_code == 204
+
+    for corpo in ({"notizie": [a]}, {"collegamenti": [freccia]}, {"sezioni": [sezione]}):
+        assert remoto.post(f"/grafi/{id}/togli", json=corpo).status_code == 403
     assert remoto.post(f"/grafi/{id}/elimina").status_code == 403
+    dopo = _dati(remoto.get(f"/grafi/{id}").text)["stato"]
+    assert (len(dopo["notizie"]), len(dopo["sezioni"]), len(dopo["collegamenti"])) == (2, 1, 1)
     assert "Solo dal PC" in remoto.get("/grafi").text
+
+
+def test_una_notizia_tolta_dall_unico_grafo_scade_alla_pulizia_dopo(con_notizia):
+    """ACC-16 (GRA-08): senza cuore e vecchia resta finché sta in un grafo; tolta, la pulizia la cancella."""
+    c = con_notizia
+    with c.app.state.sessioni() as s:
+        n = s.query(Notizia).one()
+        n.cuore, n.pubblicata_il = False, adesso() - timedelta(days=30)
+        g = grafi.crea(s, "Agenti")
+        grafi.aggiungi_notizia(s, g.id, n.id)
+        id, notizia = g.id, n.id
+        assert notizie.cancella_scadute(s) == 0
+    assert _dati(c.get(f"/grafi/{id}").text)["stato"]["info"][f"n{notizia}"]["vecchia"] is True
+    assert c.post(f"/grafi/{id}/togli", json={"notizie": [notizia]}).json()["notizie"] == []
+    with c.app.state.sessioni() as s:
+        assert notizie.cancella_scadute(s) == 1
+        assert s.get(Notizia, notizia) is None
 
 
 def _dati(pagina: str) -> dict:

@@ -11,6 +11,7 @@
     <a href="#interessi">Interessi</a>
     <a href="#cuore">Il cuore e l'archivio</a>
     <a href="#argomenti">Argomenti, temi e timeline</a>
+    <a href="#grafi">Grafi e note</a>
     <a href="#stati">Stati</a>
     <a href="#impostazioni-e-segnali">Impostazioni e segnali</a>
     <a href="#avvio">Avvio all'accensione</a>
@@ -30,16 +31,17 @@
       <li><strong>Valutazione</strong>: per le notizie rimaste l'LLM legge il testo completo, la trascrizione o, per i paper arXiv, l'abstract, dà un punteggio di pertinenza da 0 a 100 per ogni interesse e scrive il riassunto. Si mostrano le notizie con almeno un punteggio che raggiunge la soglia: quella generale, nella sezione Esecuzione, o quella della fonte, se le hai dato una soglia sua nelle sezioni Canali YouTube, Siti web e arXiv. Con la soglia 0 vedi tutte le notizie di quella fonte.</li>
       <li><strong>Argomenti e proposte</strong>: alla fine l'LLM assegna le notizie nuove ai temi e agli argomenti e, se hai messo abbastanza cuori, può proporti un interesse nuovo.</li>
     </ul>
-    <p>Gradiens usa Claude Code con il tuo abbonamento Claude, senza costi in più. Le notizie senza cuore si cancellano 7 giorni dopo la pubblicazione. Ogni esecuzione ha un resoconto con metriche, problemi e token usati: lo apri dallo storico nella Home.</p>
+    <p>Gradiens usa Claude Code con il tuo abbonamento Claude, senza costi in più. Le notizie senza cuore e in nessun grafo si cancellano 7 giorni dopo la pubblicazione. Ogni esecuzione ha un resoconto con metriche, problemi e token usati: lo apri dallo storico nella Home.</p>
 
     <h2 id="pagine">Le pagine</h2>
     <ul>
       <li><strong>Home</strong>: la prossima esecuzione, l'ultima con il suo riepilogo, le notizie più pertinenti delle ultime 24 ore, gli avvisi e lo storico.</li>
       <li><strong>Notizie</strong>: tre pagine, Siti web, YouTube e arXiv, con le notizie degli ultimi 7 giorni di quella sorgente, ordinate per pertinenza o per data. Sopra l'elenco filtri per data e cuore (su YouTube anche video o short); nel pannello a destra spunti le fonti e gli interessi che vuoi vedere.</li>
       <li><strong>Timeline</strong>: in cima i temi che segui, sotto gli argomenti e i loro sviluppi, con un filtro per vedere solo quelli con o senza cuori.</li>
+      <li><strong>Grafi</strong>: i grafi che hai creato, prima quelli modificati più di recente, con il numero di notizie e di sezioni.</li>
       <li><strong>Archivio</strong>: le notizie con il cuore di tutte le sorgenti, senza limite di tempo, con gli stessi filtri.</li>
     </ul>
-    <p>Nelle pagine Notizie e nell'Archivio il campo <strong>Cerca</strong> trova le notizie che contengono tutte le parole scritte, nel titolo, nella traduzione, nel riassunto o nella fonte. Ogni notizia ha una sua pagina, con il riassunto completo, i punteggi per ogni interesse e il link all'originale.</p>
+    <p>Nelle pagine Notizie e nell'Archivio il campo <strong>Cerca</strong> trova le notizie che contengono tutte le parole scritte, nel titolo, nella traduzione, nel riassunto o nella fonte. Ogni notizia ha una sua pagina, con il riassunto completo, i punteggi per ogni interesse, il link all'originale, la tua nota e i grafi in cui sta.</p>
 
     <h2 id="fonti">Fonti</h2>
     <p>Basta una fonte, di qualsiasi tipo: non serve averle tutte.</p>
@@ -65,11 +67,24 @@
     <p>Dai cuori l'LLM può proporre un <strong>interesse nuovo</strong>, con nome e descrizione da approvare: succede quando almeno 3 notizie a cui hai messo il cuore parlano di un tema che i tuoi interessi non coprono ancora. La proposta compare nelle Impostazioni, sezione Interessi, con un avviso nella Home; puoi modificarla prima di approvarla o scartarla.</p>
 
     <h2 id="cuore">Il cuore e l'archivio</h2>
-    <p>Metti il <strong>cuore</strong> a una notizia che ti è piaciuta. La notizia entra nell'<strong>archivio</strong>, dove resta senza limite di tempo, e può far nascere la proposta di un interesse nuovo. Puoi mettere il cuore anche dal messaggio Telegram. Se lo togli, la notizia torna alla regola dei 7 giorni. Il cuore di un argomento, nella Timeline, vale per tutte le sue notizie.</p>
+    <p>Metti il <strong>cuore</strong> a una notizia che ti è piaciuta. La notizia entra nell'<strong>archivio</strong>, dove resta senza limite di tempo, e può far nascere la proposta di un interesse nuovo. Puoi mettere il cuore anche dal messaggio Telegram. Se lo togli, la notizia torna alla regola dei 7 giorni, a meno che stia in un grafo. Il cuore di un argomento, nella Timeline, vale per tutte le sue notizie.</p>
 
     <h2 id="argomenti">Argomenti, temi e timeline</h2>
     <p>Un <strong>argomento</strong> è un singolo evento e i suoi sviluppi, per esempio "Attacco ransomware all'ASL X", non "ransomware" in generale. Alla fine di ogni esecuzione l'LLM assegna ogni notizia nuova a un argomento, oppure a nessuno. La Timeline mostra gli argomenti con almeno 2 notizie, in ordine di tempo; il filtro in alto mostra solo quelli con almeno una notizia con il cuore, oppure solo quelli senza. Dalla Timeline o dalla pagina di un argomento puoi rinominarlo, unirlo a un altro o eliminarlo, e con il cuore conservare tutte le sue notizie nell'archivio: se lo hanno già tutte, il cuore lo toglie a tutte. Nella pagina dell'argomento il bottone <strong>Riassumi l'evoluzione</strong> chiede all'LLM di raccontare come si è evoluto l'evento, con le date dei passaggi importanti. Il riassunto resta salvato; quando arrivano notizie nuove compare "da aggiornare". Aggiornandolo, l'LLM rilegge anche il riassunto precedente, così l'inizio della storia resta anche dopo che le prime notizie sono state cancellate. Ogni richiesta consuma quota.</p>
     <p>Un <strong>tema</strong> è un argomento che scegli tu per raccogliere tutte le notizie su un soggetto ampio, per esempio "GTA 6": uscita, trailer, patch e versione PC finiscono tutte lì, invece che in tanti argomenti diversi. Crealo con <strong>Nuovo tema</strong> nella Timeline, oppure accendi <strong>Raccogli tutto il tema</strong> nella pagina di un argomento che hai già. Puoi scrivere una descrizione facoltativa di cosa entra e cosa no, per esempio "Non le altre notizie su Rockstar": l'LLM la legge quando assegna le notizie. Un tema riceve le notizie dalla prossima esecuzione; quelle che hai già le porti dentro con <strong>Unisci</strong>, e se unisci un argomento a un tema (o un tema a un argomento) il risultato è un tema. I temi stanno in cima alla Timeline anche quando sono vuoti e non vengono mai cancellati da soli, ma le loro notizie senza cuore si cancellano dopo 7 giorni come le altre. Il riassunto dell'evoluzione di un tema legge le 40 notizie più recenti.</p>
+
+    <h2 id="grafi">Grafi e note</h2>
+    <p>Un <strong>grafo</strong> raccoglie notizie che colleghi tu, a mano: a differenza degli argomenti non lo fa l'LLM e non segue l'ordine del tempo. Ha una radice con il suo nome, <strong>sezioni</strong> con un titolo e un colore, anche una dentro l'altra, e <strong>frecce</strong> da una notizia a un'altra con un'etichetta facoltativa, per esempio "approfondisce". Ogni modifica si salva da sola.</p>
+    <ul>
+      <li><strong>Creare e aggiungere</strong>: crea un grafo con "Nuovo grafo" nella pagina Grafi. Aggiungi una notizia dal grafo, cercandone il titolo o la fonte nel campo in alto: va nella sezione selezionata, altrimenti sotto la radice. Oppure dalla notizia, con l'icona dei grafi negli elenchi o nella sua pagina, scegliendo grafo e sezione. Una notizia sta una volta sola in un grafo, ma può stare in più grafi.</li>
+      <li><strong>Due visualizzazioni</strong>, a scelta per ogni grafo, con le stesse sezioni e frecce: <strong>a riquadri</strong>, dove ogni sezione è un riquadro che contiene le sue notizie, e <strong>a nodi</strong>, un albero che parte dalla radice a sinistra, dove l'appartenenza a una sezione è una freccia tratteggiata.</li>
+      <li><strong>Disposizione</strong>: Gradiens mette i nodi su una griglia; nella vista a riquadri, in colonne nel verso delle frecce. Un nodo trascinato resta dove lo lasci, anche quando aggiungi altre notizie. <strong>Riordina</strong>, dopo una conferma, ridispone tutto e perde le posizioni scelte a mano.</li>
+      <li><strong>Frecce</strong>: trascina da uno dei pallini al centro dei lati di una notizia fino a un lato di un'altra. Trascinando un tratto della freccia lo sposti; trascinando un'estremità la porti su un altro lato o su un'altra notizia. "Percorso automatico", nel riquadro della freccia, rifà il percorso da solo.</li>
+      <li><strong>Muoversi</strong>: la rotella ingrandisce e rimpicciolisce; con il tasto destro trascini la vista, sul telefono basta un dito sullo spazio vuoto. Un clic seleziona e apre il riquadro a destra; con Maiusc o Ctrl aggiungi o togli dalla selezione, e trascinando sullo spazio vuoto selezioni tutto ciò che sta nel rettangolo.</li>
+      <li><strong>Togliere</strong>: con il tasto Canc o dal riquadro a destra. Togliendo una sezione, il suo contenuto passa alla sezione sopra; togliendo una notizia se ne vanno anche le sue frecce. Eliminare un grafo non cancella le notizie.</li>
+    </ul>
+    <p>Una notizia in un grafo <strong>non si cancella dopo 7 giorni</strong>, anche senza cuore. Quando esce dall'ultimo grafo in cui stava, perché la togli o perché elimini il grafo, torna alla regola dei 7 giorni: se è più vecchia, si cancella alla pulizia successiva, e Gradiens te lo ricorda prima di toglierla.</p>
+    <p>Ogni notizia ha una <strong>nota</strong>, con grassetto, corsivo, barrato, titoletti, elenchi, citazioni e link: la stessa nella pagina della notizia e nel riquadro della notizia nel grafo. Si salva mentre scrivi; Ctrl+clic su un link lo apre. La nota si cancella con la notizia e non la protegge dalla cancellazione: per conservarla metti il cuore o aggiungi la notizia a un grafo.</p>
 
     <h2 id="stati">Stati</h2>
     <p>Gli stati compaiono sulle notizie, sui siti nelle Impostazioni e nel resoconto di un'esecuzione.</p>
@@ -112,7 +127,7 @@
 
     <h2 id="fuori-casa">Dashboard da fuori casa</h2>
     <p>Puoi aprire la dashboard dal telefono o dal portatile quando sei fuori casa, solo dai tuoi dispositivi collegati alla tua rete <strong>Tailscale</strong>. Gradiens resta in ascolto solo sul PC; Tailscale Serve, sullo stesso PC, gli porta le richieste dei tuoi dispositivi con HTTPS. Non c'è una password: entra solo chi è nella tua rete Tailscale. Si accende e si spegne dalle Impostazioni, sezione Accesso da fuori casa.</p>
-    <p>Da fuori casa puoi leggere, mettere il cuore, avviare un'esecuzione e aggiungere fonti e interessi. Solo stando al PC puoi spegnere Gradiens, cambiare l'avvio all'accensione e le icone, cambiare il bot o la chat di Telegram, togliere i cuori, eliminare interessi e fonti e alzare i tetti (paper arXiv, pagine e articoli dei siti, finestra di raccolta): da fuori casa quei comandi sono disattivati.</p>
+    <p>Da fuori casa puoi leggere, mettere il cuore, avviare un'esecuzione, aggiungere fonti e interessi, creare grafi, aggiungervi notizie, modificarli e scrivere note. Solo stando al PC puoi spegnere Gradiens, cambiare l'avvio all'accensione e le icone, cambiare il bot o la chat di Telegram, togliere i cuori, eliminare interessi e fonti, togliere qualcosa da un grafo o eliminarlo e alzare i tetti (paper arXiv, pagine e articoli dei siti, finestra di raccolta): da fuori casa quei comandi sono disattivati.</p>
     <p>Si prepara una volta:</p>
     <ol>
       <li><strong>Console web di Tailscale</strong>: controlla che il nome del PC non contenga dati personali, perché finisce in un registro pubblico dei certificati (se serve, cambialo nella pagina Machines); poi, nella pagina DNS, premi "Enable HTTPS".</li>

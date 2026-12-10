@@ -1,5 +1,7 @@
 """Grafi: regole che controlla il database (GRA-01, GRA-03, GRA-09) e funzioni di `dati.grafi`."""
 
+from datetime import timedelta
+
 import pytest
 from sqlalchemy.exc import IntegrityError
 
@@ -155,3 +157,122 @@ def test_nota_vuota_non_salvata_e_nota_troppo_lunga_rifiutata(s):
     assert grafi.salva_nota(s, a, "<p><br></p>") == "" and s.get(Notizia, a).nota is None
     with pytest.raises(ImpostazioneNonValida):
         grafi.salva_nota(s, a, "x" * (grafi.MASSIMA_NOTA + 1))
+
+
+# ---------- Pagina del grafo ----------
+
+
+def test_sezioni_nuove_modificate_e_senza_cicli(s):
+    g, [a] = grafo_con(s, 1)
+    attacchi = grafi.nuova_sezione(s, g.id)
+    iniezioni = grafi.nuova_sezione(s, g.id, attacchi.id)
+    assert (attacchi.titolo, attacchi.colore, iniezioni.colore) == ("Nuova sezione", grafi.COLORI[0], grafi.COLORI[1])
+    grafi.modifica_sezione(s, g.id, attacchi.id, titolo="  Attacchi ", colore=grafi.COLORI[3])
+    assert (attacchi.titolo, attacchi.colore) == ("Attacchi", grafi.COLORI[3])
+    with pytest.raises(ImpostazioneNonValida, match="dentro sé stessa"):
+        grafi.modifica_sezione(s, g.id, attacchi.id, genitore=iniezioni.id)
+    with pytest.raises(ImpostazioneNonValida):
+        grafi.modifica_sezione(s, g.id, attacchi.id, colore="#000000")
+    with pytest.raises(ImpostazioneNonValida):
+        grafi.modifica_sezione(s, g.id, attacchi.id, titolo=" ")
+    grafi.modifica_sezione(s, g.id, iniezioni.id, genitore=None)
+    assert iniezioni.genitore_id is None
+    grafi.sposta_notizia(s, g.id, a, iniezioni.id)
+    altro = grafi.crea(s, "Altro")
+    with pytest.raises(ImpostazioneNonValida, match="non è di questo grafo"):
+        grafi.nuova_sezione(s, altro.id, attacchi.id)
+
+
+def test_frecce_create_spostate_e_rinominate(s):
+    g, [a, b, c] = grafo_con(s, 3)
+    f = grafi.collega(s, g.id, a, b, " risposta ")
+    assert f.etichetta == "risposta"
+    with pytest.raises(ImpostazioneNonValida, match="già una freccia"):
+        grafi.collega(s, g.id, a, b)
+    grafi.collega(s, g.id, b, a)  # l'altro verso va bene
+    with pytest.raises(ImpostazioneNonValida, match="già una freccia"):
+        grafi.modifica_collegamento(s, g.id, f.id, da=b, a=a)
+    grafi.modifica_collegamento(s, g.id, f.id, a=c, etichetta="approfondisce")
+    assert (f.da_id, f.a_id, f.etichetta) == (a, c, "approfondisce")
+    with pytest.raises(ImpostazioneNonValida):
+        grafi.modifica_collegamento(s, g.id, f.id, a=a)
+    with pytest.raises(ImpostazioneNonValida):
+        grafi.collega(s, g.id, a, b, "x" * (grafi.MASSIMA_ETICHETTA + 1))
+
+
+def test_togliere_insieme_notizie_sezioni_e_frecce(s):
+    """GRA-09: il contenuto non tolto di una sezione eliminata passa alla prima sezione sopra che resta."""
+    g, [a, b, c] = grafo_con(s, 3)
+    sopra = grafi.nuova_sezione(s, g.id)
+    mezzo = grafi.nuova_sezione(s, g.id, sopra.id)
+    sotto = grafi.nuova_sezione(s, g.id, mezzo.id)
+    grafi.sposta_notizia(s, g.id, a, mezzo.id)
+    ab, bc = grafi.collega(s, g.id, a, b).id, grafi.collega(s, g.id, b, c).id
+    grafi.collega(s, g.id, c, a)
+    grafi.togli(s, g.id, notizie=[b], sezioni=[mezzo.id], collegamenti=[])
+    s.expire_all()
+    assert s.get(SezioneGrafo, sotto.id).genitore_id == sopra.id
+    assert s.get(NotiziaInGrafo, (g.id, a)).sezione_id == sopra.id
+    assert s.get(Collegamento, ab) is None and s.get(Collegamento, bc) is None  # via con la notizia
+    assert [x.id for x in s.query(SezioneGrafo)] == [sopra.id, sotto.id]
+    grafi.togli(s, g.id, collegamenti=[x.id for x in s.query(Collegamento)])
+    assert s.query(Collegamento).count() == 0
+
+
+def test_disposizione_ripulita_e_letta_solo_per_nodi_che_esistono(s):
+    g, [a, b] = grafo_con(s, 2)
+    f = grafi.collega(s, g.id, a, b)
+    grafi.salva_disposizione(
+        s,
+        g.id,
+        {
+            "nodi": {
+                "posizioni": {
+                    f"n{a}": {"x": 40, "y": 60.0, "fissa": True},
+                    "n99999": {"x": 1, "y": 1},
+                    f"n{b}": {"x": "x"},
+                },
+                "lati": {f"c{f.id}": {"da": "e", "a": "w"}, "c99": {"da": "e", "a": "w"}, "altro": "x"},
+                "tratti": {f"c{f.id}": [{"x": 100, "y": 20}], "c98": [{"x": 0, "y": 0}]},
+                "estraneo": 1,
+            },
+            "obliqua": {},
+        },
+    )
+    stato = grafi.stato(s, g.id)
+    assert stato["disposizione"]["nodi"] == {
+        "posizioni": {f"n{a}": {"x": 40.0, "y": 60.0, "fissa": True}},
+        "lati": {f"c{f.id}": {"da": "e", "a": "w"}},
+        "tratti": {f"c{f.id}": [{"x": 100.0, "y": 20.0}]},
+    }
+    assert stato["notizie"] == [{"id": f"n{a}", "sezione": None}, {"id": f"n{b}", "sezione": None}]
+    assert stato["disposizione"]["riquadri"] == {"posizioni": {}, "lati": {}, "tratti": {}}  # non mandata
+    # Valori del tipo sbagliato si scartano, senza errori (una lista come lato, una vista che non è un oggetto).
+    malformata = {"posizioni": [1], "lati": {f"c{f.id}": {"da": [], "a": "w"}}, "tratti": {f"c{f.id}": [3]}}
+    grafi.salva_disposizione(s, g.id, {"riquadri": malformata, "nodi": stato["disposizione"]["nodi"]})
+    assert grafi.stato(s, g.id)["disposizione"]["riquadri"] == {"posizioni": {}, "lati": {}, "tratti": {}}
+    grafi.togli(s, g.id, notizie=[a])  # leggendo, la disposizione dei nodi tolti non c'è più
+    assert grafi.stato(s, g.id)["disposizione"]["nodi"] == {"posizioni": {}, "lati": {}, "tratti": {}}
+
+
+def test_ricerca_e_notizie_che_scadrebbero(s):
+    g, [a, b] = grafo_con(s, 2)
+    vecchia = s.get(Notizia, a)
+    vecchia.pubblicata_il = adesso() - timedelta(days=30)
+    fuori = Notizia(
+        tipo="arxiv",
+        url="x",
+        fonte="cs.CR",
+        titolo="Prompt injection",
+        riassunto="r",
+        pubblicata_il=adesso(),
+        scoperta_il=adesso(),
+    )
+    s.add(fuori)
+    s.commit()
+    assert grafi.scadrebbero(s, g.id) == {a}
+    assert [n.titolo for n in grafi.cerca(s, g.id, "prompt CS.cr")] == ["Prompt injection"]
+    assert [n.id for n in grafi.cerca(s, g.id, "")] == [fuori.id]  # quelle già nel grafo no
+    altro = grafi.crea(s, "Altro")
+    grafi.aggiungi_notizia(s, altro.id, a)
+    assert grafi.scadrebbero(s, g.id) == set()  # resta nell'altro grafo

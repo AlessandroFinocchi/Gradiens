@@ -1,5 +1,7 @@
 """Pagina Grafi (GRA-10), "Aggiungi a un grafo" (GRA-07) e note (GRA-15) nella dashboard."""
 
+import json
+
 import pytest
 
 from gradiens.dati import grafi
@@ -94,3 +96,88 @@ def test_da_fuori_casa_si_crea_e_si_scrive_ma_non_si_elimina(con_notizia):
     assert remoto.post(f"/notizie/{notizia}/nota", data={"testo": "<p>nota</p>"}).status_code == 204
     assert remoto.post(f"/grafi/{id}/elimina").status_code == 403
     assert "Solo dal PC" in remoto.get("/grafi").text
+
+
+def _dati(pagina: str) -> dict:
+    """I dati che la pagina del grafo passa a static/grafo.js."""
+    return json.loads(pagina.split('<script id="dati-grafo" type="application/json">')[1].split("</script>")[0])
+
+
+def test_pagina_del_grafo_e_modifiche_in_json(con_notizia):
+    c = con_notizia
+    with c.app.state.sessioni() as s:
+        g = grafi.crea(s, "Agenti </script><b>")
+        notizia = s.query(Notizia).one().id
+        s.query(Notizia).one().nota = "<p>già scritta</p>"
+        s.commit()
+    pagina = c.get(f"/grafi/{g.id}").text
+    assert "</script><b>" not in pagina.split("<main")[1]  # il nome sta nel JSON senza chiudere lo script
+    dati = _dati(pagina)
+    assert dati["stato"]["nome"] == "Agenti </script><b>" and dati["fuori_casa"] is False
+    assert c.get("/grafi/9999").status_code == 404
+
+    trovate = c.get(f"/grafi/{g.id}/cerca", params={"q": "collegare"}).json()
+    assert [t["id"] for t in trovate] == [f"n{notizia}"] and trovate[0]["tipo_nome"] == "Sito"
+    stato = c.post(f"/grafi/{g.id}/sezioni", json={}).json()
+    sezione = stato["sezioni"][0]["id"]
+    stato = c.post(f"/grafi/{g.id}/notizie", json={"notizia": notizia, "sezione": int(sezione[1:])}).json()
+    assert stato["notizie"] == [{"id": f"n{notizia}", "sezione": sezione}]
+    assert stato["info"][f"n{notizia}"]["nota"] == "<p>già scritta</p>"
+    assert c.get(f"/grafi/{g.id}/cerca").json() == []  # già nel grafo
+    assert c.post(f"/grafi/{g.id}/notizie", json={"notizia": notizia}).status_code == 422
+
+    stato = c.post(f"/grafi/{g.id}/sezioni/{sezione[1:]}", json={"titolo": "Difese", "colore": grafi.COLORI[2]}).json()
+    assert stato["sezioni"][0] | {"id": None} == {
+        "id": None,
+        "titolo": "Difese",
+        "colore": grafi.COLORI[2],
+        "genitore": None,
+    }
+    assert c.post(f"/grafi/{g.id}/sezioni/{sezione[1:]}", json={"titolo": ""}).json()["detail"].startswith("Scrivi")
+    stato = c.post(f"/grafi/{g.id}/notizie/{notizia}", json={"sezione": None}).json()
+    assert stato["notizie"][0]["sezione"] is None
+
+    disposizione = {"posizioni": {f"n{notizia}": {"x": 20, "y": 40, "fissa": True}}, "lati": {}, "tratti": {}}
+    assert c.post(f"/grafi/{g.id}/disposizione", json={"nodi": disposizione}).status_code == 204
+    assert c.post(f"/grafi/{g.id}/visualizzazione", json={"vista": "nodi"}).status_code == 204
+    assert c.post(f"/grafi/{g.id}/visualizzazione", json={"vista": "obliqua"}).status_code == 422
+    stato = _dati(c.get(f"/grafi/{g.id}").text)["stato"]
+    assert stato["visualizzazione"] == "nodi" and stato["disposizione"]["nodi"]["posizioni"][f"n{notizia}"]["x"] == 20
+
+    stato = c.post(f"/grafi/{g.id}/togli", json={"notizie": [notizia], "sezioni": [int(sezione[1:])]}).json()
+    assert stato["notizie"] == [] and stato["sezioni"] == []
+
+
+def test_frecce_dalla_pagina_e_togliere_solo_dal_pc(con_notizia):
+    c = con_notizia
+    with c.app.state.sessioni() as s:
+        g = grafi.crea(s, "Agenti")
+        prima = s.query(Notizia).one()
+        seconda = Notizia(
+            tipo="arxiv",
+            url="x",
+            fonte="cs.CR",
+            titolo="Paper",
+            riassunto="r",
+            pubblicata_il=adesso(),
+            scoperta_il=adesso(),
+        )
+        s.add(seconda)
+        s.commit()
+        a, b = prima.id, seconda.id
+        grafi.aggiungi_notizia(s, g.id, a)
+        grafi.aggiungi_notizia(s, g.id, b)
+    stato = c.post(f"/grafi/{g.id}/collegamenti", json={"da": a, "a": b}).json()
+    freccia = stato["collegamenti"][0]
+    assert (freccia["da"], freccia["a"], freccia["etichetta"]) == (f"n{a}", f"n{b}", "")
+    assert c.post(f"/grafi/{g.id}/collegamenti", json={"da": a, "a": b}).status_code == 422
+    stato = c.post(
+        f"/grafi/{g.id}/collegamenti/{freccia['id'][1:]}", json={"etichetta": "cita", "da": b, "a": a}
+    ).json()
+    assert stato["collegamenti"][0] | {"id": None} == {"id": None, "da": f"n{b}", "a": f"n{a}", "etichetta": "cita"}
+
+    remoto = da_fuori(c.app)
+    assert _dati(remoto.get(f"/grafi/{g.id}").text)["fuori_casa"] is True
+    assert remoto.post(f"/grafi/{g.id}/sezioni", json={}).status_code == 200  # aggiungere e modificare sì
+    assert remoto.post(f"/grafi/{g.id}/togli", json={"collegamenti": [int(freccia["id"][1:])]}).status_code == 403
+    assert c.post(f"/grafi/{g.id}/togli", json={"collegamenti": [int(freccia["id"][1:])]}).json()["collegamenti"] == []

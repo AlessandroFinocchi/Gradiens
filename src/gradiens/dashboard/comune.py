@@ -6,9 +6,10 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
+from sqlalchemy.exc import NoResultFound
 from sqlalchemy.orm import Session
 
 from gradiens.app import avvio_sistema
@@ -16,6 +17,7 @@ from gradiens.app.configurazione import RADICE
 from gradiens.dashboard import segnali
 from gradiens.dati import impostazioni
 from gradiens.dati.esecuzioni import STATI_BUONI
+from gradiens.dati.impostazioni import ImpostazioneNonValida
 from gradiens.dati.notizie import nome_fonte
 from gradiens.llm import nome_provider
 
@@ -192,3 +194,19 @@ def pagina(request: Request, s: Session, modello: str, nome: str, **contesto) ->
 def frammento(request: Request, modello: str, **contesto) -> HTMLResponse:
     """Pezzo di pagina per htmx."""
     return modelli.TemplateResponse(request, f"{modello}.html", contesto)
+
+
+def azione(s: Session, fai, cosa: str):
+    """Esegue un'azione dell'utente: un dato non valido diventa un 422 con il messaggio, un id inesistente un 404."""
+    try:
+        return fai()
+    except ImpostazioneNonValida as errore:
+        s.rollback()
+        raise HTTPException(422, str(errore)) from None
+    except NoResultFound:
+        raise HTTPException(404, f"{cosa} inesistente") from None
+
+
+def ricarica(indirizzo: str | None = None) -> Response:
+    """Dopo un'azione: htmx ricarica la pagina, o ne apre un'altra."""
+    return Response(status_code=204, headers={"HX-Redirect": indirizzo} if indirizzo else {"HX-Refresh": "true"})

@@ -3,10 +3,13 @@ from contextlib import closing
 
 import pytest
 from alembic import command
+from alembic.autogenerate import compare_metadata
 from alembic.config import Config
+from alembic.runtime.migration import MigrationContext
 
 from gradiens.dati import impostazioni
 from gradiens.dati.database import CARTELLA_MIGRAZIONI, copia_giornaliera, crea_motore, fabbrica_sessioni, migra
+from gradiens.dati.modelli import Base
 
 
 @pytest.fixture
@@ -27,6 +30,12 @@ def test_migrare_di_nuovo_non_perde_i_dati(tmp_path, sessioni):
     migra(crea_motore(tmp_path / "prova.db"))
     with sessioni() as s:
         assert impostazioni.leggi(s).tema == "dark"
+
+
+def test_le_migrazioni_creano_le_tabelle_dei_modelli(sessioni):
+    """Le migrazioni sono scritte a mano: tabelle, colonne, indici e chiavi devono restare quelli di `modelli.py`."""
+    with sessioni.kw["bind"].connect() as connessione:
+        assert compare_metadata(MigrationContext.configure(connessione), Base.metadata) == []
 
 
 def test_tema_non_valido_rifiutato(sessioni):

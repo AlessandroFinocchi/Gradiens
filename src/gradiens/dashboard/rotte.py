@@ -7,10 +7,9 @@ from typing import Annotated
 from fastapi import APIRouter, FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy.exc import NoResultFound
 from starlette.datastructures import QueryParams
 
-from gradiens.dashboard import rotte_configurazione, rotte_impostazioni
+from gradiens.dashboard import rotte_configurazione, rotte_grafi, rotte_impostazioni
 from gradiens.dashboard.comune import (
     CARTELLA,
     FONTI,
@@ -18,14 +17,15 @@ from gradiens.dashboard.comune import (
     TIPI,
     Sessione,
     avvisi_limiti,
+    azione,
     cambio_versione,
     dal_pc,
     frammento,
     pagina,
+    ricarica,
 )
-from gradiens.dati import argomenti, esecuzioni, impostazioni, interessi, notizie, proposte
+from gradiens.dati import argomenti, esecuzioni, grafi, impostazioni, interessi, notizie, proposte
 from gradiens.dati import siti as dati_siti
-from gradiens.dati.impostazioni import ImpostazioneNonValida
 from gradiens.dati.modelli import FONTE_DI_TIPO, Argomento, Esecuzione, Notizia
 from gradiens.dati.notizie import Filtri
 from gradiens.esecuzione import evoluzione
@@ -123,7 +123,7 @@ def timeline(request: Request, s: Sessione, cuore: str = ""):
 @router.post("/temi")
 def crea_tema(s: Sessione, nome: Annotated[str, Form()], descrizione: Annotated[str, Form()] = ""):
     _azione(s, lambda: argomenti.crea_tema(s, nome, descrizione))
-    return _dopo()
+    return ricarica()
 
 
 @router.get("/argomenti/{id}", response_class=HTMLResponse)
@@ -143,45 +143,36 @@ def pagina_argomento(request: Request, s: Sessione, id: int):
     )
 
 
-def _dopo(indirizzo: str | None = None) -> Response:
-    """Dopo un'azione su un argomento: htmx ricarica la pagina, o ne apre un'altra."""
-    return Response(status_code=204, headers={"HX-Redirect": indirizzo} if indirizzo else {"HX-Refresh": "true"})
-
-
-def _azione(s, azione):
-    try:
-        return azione()
-    except ImpostazioneNonValida as errore:
-        s.rollback()
-        raise HTTPException(422, str(errore)) from None
-    except NoResultFound:
-        raise HTTPException(404, "Argomento inesistente") from None
+def _azione(s, fai):
+    return azione(s, fai, "Argomento")
 
 
 @router.post("/argomenti/{id}/rinomina")
 def rinomina_argomento(s: Sessione, id: int, nome: Annotated[str, Form()]):
     _azione(s, lambda: argomenti.rinomina(s, id, nome))
-    return _dopo()
+    return ricarica()
 
 
 @router.post("/argomenti/{id}/tema")
 def tema_argomento(s: Sessione, id: int, tema: Annotated[bool, Form()] = False):
     """UI-09: l'interruttore "Raccogli tutto il tema". Senza tema e senza notizie l'argomento non c'è più (ESE-10)."""
     rimasto = _azione(s, lambda: argomenti.imposta_tema(s, id, tema))
-    return _dopo(None if rimasto else "/timeline")
+    return ricarica(None if rimasto else "/timeline")
 
 
 @router.post("/argomenti/{id}/descrizione")
 def descrizione_tema(s: Sessione, id: int, descrizione: Annotated[str, Form()] = ""):
     _azione(s, lambda: argomenti.salva_descrizione(s, id, descrizione))
-    return _dopo()
+    return ricarica()
 
 
 @router.post("/argomenti/{id}/unisci")
 def unisci_argomento(request: Request, s: Sessione, id: int, destinazione: Annotated[int, Form()]):
     _azione(s, lambda: argomenti.unisci(s, id, destinazione))
     # Dalla pagina dell'argomento unito si va a quella della destinazione; dalla Timeline si ricarica.
-    return _dopo(f"/argomenti/{destinazione}" if "/argomenti/" in request.headers.get("HX-Current-URL", "") else None)
+    return ricarica(
+        f"/argomenti/{destinazione}" if "/argomenti/" in request.headers.get("HX-Current-URL", "") else None
+    )
 
 
 @router.post("/argomenti/{id}/cuore")
@@ -196,7 +187,7 @@ def cuore_argomento(request: Request, s: Sessione, id: int):
     if not cuore and not dal_pc(request):
         raise HTTPException(403, SOLO_DAL_PC)
     argomenti.imposta_cuore(s, id, cuore)
-    return _dopo()
+    return ricarica()
 
 
 @router.post("/argomenti/{id}/evoluzione", response_class=HTMLResponse)
@@ -215,7 +206,7 @@ async def evoluzione_argomento(request: Request, s: Sessione, id: int):
 @router.post("/argomenti/{id}/elimina")
 def elimina_argomento(request: Request, s: Sessione, id: int):
     _azione(s, lambda: argomenti.elimina(s, id))
-    return _dopo("/timeline" if "/argomenti/" in request.headers.get("HX-Current-URL", "") else None)
+    return ricarica("/timeline" if "/argomenti/" in request.headers.get("HX-Current-URL", "") else None)
 
 
 # ---------- Notizie e Archivio (UI-04..UI-08) ----------
@@ -241,6 +232,7 @@ def notizia_specifica(request: Request, s: Sessione, id: int):
         "archivio" if notizia.cuore else FONTE_DI_TIPO[notizia.tipo],
         n=notizia,
         sezione=FONTE_DI_TIPO[notizia.tipo],
+        in_grafi=grafi.grafi_di(s, id),
         numero_interessi=len(interessi.elenca(s)),
         nomi_categorie=impostazioni.nomi_categorie(s),
     )
@@ -409,4 +401,5 @@ def registra(app: FastAPI) -> None:
     app.mount("/static", StaticFiles(directory=CARTELLA / "static"), name="static")
     app.include_router(rotte_impostazioni.router)
     app.include_router(rotte_configurazione.router)
+    app.include_router(rotte_grafi.router)
     app.include_router(router)

@@ -15,6 +15,7 @@ from gradiens.dati.modelli import (
     CategoriaArxiv,
     Notizia,
     NotiziaDaRiprovare,
+    NotiziaInGrafo,
     NotiziaVista,
     Pertinenza,
     Sito,
@@ -150,10 +151,17 @@ def fonti(sessione: Session, tipi: list[str], nomi_categorie: dict[str, str], ar
 
 
 def cancella_scadute(sessione: Session) -> int:
-    """ESE-09: via le notizie senza cuore più vecchie di 7 giorni. Per le date incerte `pubblicata_il`
-    è già la data di scoperta. Gli indirizzi restano nel registro delle viste, così non tornano."""
+    """ESE-09: via le notizie senza cuore e in nessun grafo (GRA-08) più vecchie di 7 giorni, con la loro nota
+    (GRA-15). Per le date incerte `pubblicata_il` è già la data di scoperta. Gli indirizzi restano nel registro delle
+    viste, così non tornano."""
     limite = adesso() - timedelta(days=GIORNI_CONSERVAZIONE)
-    risultato = sessione.execute(delete(Notizia).where(Notizia.cuore.is_(False), Notizia.pubblicata_il < limite))
+    risultato = sessione.execute(
+        delete(Notizia).where(
+            Notizia.cuore.is_(False),
+            Notizia.pubblicata_il < limite,
+            Notizia.id.not_in(select(NotiziaInGrafo.notizia_id)),
+        )
+    )
     # ESE-10: argomenti rimasti vuoti; un tema resta (ESE-08b)
     sessione.execute(delete(Argomento).where(~Argomento.notizie.any(), Argomento.tema.is_(False)))
     sessione.commit()

@@ -6,7 +6,7 @@ from gradiens.dati import esecuzioni, impostazioni, interessi, notizie
 from gradiens.dati import siti as dati_siti
 from gradiens.dati.database import crea_motore, fabbrica_sessioni, migra
 from gradiens.dati.impostazioni import ImpostazioneNonValida
-from gradiens.dati.modelli import Esecuzione, Notizia, Pertinenza
+from gradiens.dati.modelli import Esecuzione, Grafo, Notizia, NotiziaInGrafo, Pertinenza
 from gradiens.dati.notizie import Filtri, adesso
 
 
@@ -141,6 +141,32 @@ def test_cancellazione_dopo_7_giorni_tranne_l_archivio(s):
     assert notizie.cancella_scadute(s) == 1
     assert sorted(n.url for n in s.query(Notizia)) == ["recente", "vecchia-con-cuore"]
     assert s.query(Pertinenza).count() == 2  # i punteggi della notizia cancellata se ne vanno con lei
+
+
+def test_una_notizia_in_un_grafo_non_scade_finche_non_esce_dall_ultimo(s):
+    """GRA-08: il grafo protegge la notizia senza metterle il cuore; GRA-15: la nota non la protegge."""
+    vecchia = notizia(s, "nel-grafo", giorni_fa=30)
+    con_nota = notizia(s, "con-nota", giorni_fa=30)
+    con_nota.nota = "<p>da rileggere</p>"
+    uno, due = Grafo(nome="Uno", **_date_grafo()), Grafo(nome="Due", **_date_grafo())
+    s.add_all([uno, due])
+    s.flush()
+    s.add_all([NotiziaInGrafo(grafo_id=g.id, notizia_id=vecchia.id, aggiunta_il=adesso()) for g in (uno, due)])
+    s.commit()
+    assert notizie.cancella_scadute(s) == 1  # solo quella con la nota
+    assert not vecchia.cuore
+
+    s.delete(uno)  # eliminare un grafo toglie la notizia da quel grafo, non dagli altri
+    s.commit()
+    assert notizie.cancella_scadute(s) == 0
+    s.delete(due)
+    s.commit()
+    assert notizie.cancella_scadute(s) == 1
+    assert s.query(Notizia).count() == 0
+
+
+def _date_grafo():
+    return {"creato_il": adesso(), "modificato_il": adesso()}
 
 
 def test_in_evidenza_le_migliori_3_per_fonte_delle_ultime_24_ore(s):

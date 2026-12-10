@@ -13,10 +13,19 @@ Deciso il 5 novembre 2026. Si costruisce per fette verticali: ogni fetta arriva 
 | 6 | Argomenti e raffinamento | Timeline, pagina dell'argomento, proposte di raffinamento | ESE-08/10, UI-09, INT | fatta (7 nov) |
 | 7 | Il resto | avvio all'accensione (Windows e Linux), configurazione iniziale guidata, Aiuto, verifica finale dei criteri `ACC-*`. La sezione Modelli LLM è rimandata (vedi "Sviluppi futuri") | UI-11/12, AMB-04 | in corso |
 | 8 | Pannello di controllo | finestrella Tkinter per accendere, spegnere e vedere lo stato senza terminale, aperta da un'icona sul desktop e nel menu che si crea dalla sezione Avvio o alla fine della configurazione iniziale (ADR 0009) | AMB-05 | fatta |
+| 9 | Grafi di notizie | pagina Grafi, pagina del grafo con le due visualizzazioni, frecce, griglia e disposizioni (`grafo.js`, ADR 0014), aggiunta di notizie dal grafo e dalla notizia, note della notizia, conservazione delle notizie nei grafi. Requisiti in [grafi.md](../requisiti/grafi.md), preview approvata il 10 dic. In tre pezzi: 9a dati e conservazione, 9b pagina Grafi, "Aggiungi a un grafo" e note nella pagina della notizia, 9c pagina del grafo | GRA, UI-13, ESE-09 | fatta (10 dic) |
 
 Le preview approvate in `mockup/` sono la base dei template Jinja2.
 
 ## Note per le fette successive
+
+- **Fetta 9, grafi** (10 dic): la pagina del grafo è `static/grafo.js`, ricavato dalla preview approvata; ogni modifica
+  va a una rotta JSON di `dashboard/rotte_grafi.py`, che risponde con il grafo aggiornato. La disposizione si manda
+  0,4 s dopo l'ultimo spostamento e non conta come modifica del grafo per l'ordine della pagina Grafi (la pagina la
+  salva anche solo aprendo un grafo con notizie nuove). Percorsi, lati e disposizioni sono in
+  `static/grafo-calcoli.js`, con i test in `tests/js/` (`node --test`, lanciato da pytest; ADR 0014). **Problemi
+  aperti**: provata a mano solo in Chromium su Linux, non in Firefox, su Windows né sul telefono; i gesti (trascinare
+  nodi, frecce e tratti) non hanno test automatici.
 
 - **Nuova fonte (fette 2 e 3)**: una funzione `raccogli(...)` che restituisce `Candidata` (vedi [struttura.md](struttura.md), "Contratti"), registrata nell'esecutore accanto ad arXiv. Il pre-filtro, la valutazione e il salvataggio restano invariati. Le metriche vanno divise per tipo di fonte (oggi c'è solo `arxiv`).
 - **Fetta 3, siti web**: può partire in parallelo allo `scraping-engineer` in `fonti/siti/`, perché il contratto delle fonti è fissato. Il `tester` prepara intanto le verifiche dei 13 siti in `tests/accettazione/`.

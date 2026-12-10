@@ -10,6 +10,7 @@
 <link rel="icon" type="image/png" href="{{ statico('gradiens.png') }}">
 <script src="{{ statico('htmx.min.js') }}" defer></script>
 <script src="{{ statico('app.js') }}" defer></script>
+<script src="{{ statico('note.js') }}" defer></script>
 </head>
 <body>
 <div class="app"{% if procedura %} data-senza-sidebar{% endif %}{% if sidebar_fissa %} data-sidebar-fissa{% endif %}>
@@ -25,6 +26,7 @@
     {% endfor %}
     <hr class="divisore-sidebar">
     {{ voce("timeline", "Timeline", "/timeline") }}
+    {{ voce("grafi", "Grafi", "/grafi") }}
     {{ voce("archivio", "Archivio", "/archivio") }}
     <div class="basso">
       <a class="voce" href="/aiuto"{% if pagina == "aiuto" %} aria-current="page"{% endif %}>{{ icona("aiuto") }}<span>Aiuto</span></a>

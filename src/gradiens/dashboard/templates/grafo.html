@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "icone.html" import icona with context %}
+{# Pagina del grafo (GRA-11, ADR 0014). Il disegno, il riquadro laterale e i salvataggi li fa static/grafo.js a partire
+   dai dati qui sotto; il testo delle notizie arriva come JSON e lo script lo inserisce sempre come testo. #}
+{% block titolo %}{{ dati.stato.nome }}{% endblock %}
+{% block contenuto %}
+<main class="pagina-grafo">
+  <header class="testata">
+    <a class="indietro" href="/grafi">{{ icona("indietro") }}Grafi</a>
+    <div class="titolo-grafo"><h1 id="nome">{{ dati.stato.nome }}</h1><button class="bottone-icona" id="rinomina" title="Rinomina o elimina il grafo" aria-label="Rinomina o elimina il grafo">{{ icona("matita") }}</button></div>
+    <div class="strumenti">
+      <div class="segmenti" role="group" aria-label="Visualizzazione">
+        <button type="button" data-vista="riquadri">A riquadri</button><button type="button" data-vista="nodi">A nodi</button>
+      </div>
+      <button type="button" class="bottone secondario piccolo" id="riordina">{{ icona("riordina") }}Riordina</button>
+      <button type="button" class="bottone secondario piccolo" id="nuova-sezione">{{ icona("sezione") }}Nuova sezione</button>
+      <div class="cerca-notizie">
+        {{ icona("cerca") }}
+        <input class="campo" id="cerca" autocomplete="off" placeholder="Aggiungi una notizia: cerca titolo o fonte" aria-label="Cerca una notizia da aggiungere">
+        <ul class="risultati" id="risultati" hidden></ul>
+      </div>
+    </div>
+  </header>
+  <div class="area-grafo">
+    <div class="tela-box" id="tela-box">
+      <div id="tela" aria-label="Disegno del grafo"></div>
+      {# Frecce disegnate dal progetto sopra la tela di Cytoscape: percorsi ad angolo retto sulla griglia. #}
+      <svg id="frecce" aria-hidden="true">
+        <defs>
+          <marker id="punta" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path class="punta" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="punta-app" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path class="punta-app" d="M1 1L10 5L1 9"/></marker>
+        </defs>
+        <g id="mondo"></g>
+      </svg>
+    </div>
+    <aside class="pannello-nodo" id="pannello" hidden></aside>
+  </div>
+</main>
+{# Icone e editor della nota che lo script copia nel riquadro laterale. #}
+{% for nome in ["chiudi", "cestino", "arxiv", "sito", "video", "short"] %}<template id="icona-{{ nome }}">{{ icona(nome) }}</template>{% endfor %}
+<template id="modello-nota">{% with n = {"id": "", "nota": ""} %}{% include "nota.html" %}{% endwith %}</template>
+<script id="dati-grafo" type="application/json">{{ dati|tojson }}</script>
+<script src="{{ statico('cytoscape.min.js') }}" defer></script>
+<script src="{{ statico('grafo-calcoli.js') }}" defer></script>
+<script src="{{ statico('grafo.js') }}" defer></script>
+{% endblock %}

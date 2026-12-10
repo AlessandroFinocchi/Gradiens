@@ -17,11 +17,31 @@
   <div class="azioni-dettaglio">
     <a class="bottone" href="{{ n.url }}" target="_blank" rel="noopener noreferrer">{{ icona("esterno") }}Leggi l'originale</a>
     {% with con_testo = True %}{% include "cuore.html" %}{% endwith %}
+    <details class="aggiungi-grafo" hx-get="/notizie/{{ n.id }}/aggiungi-a-grafo" hx-trigger="toggle[this.open]" hx-target="find .popover" hx-swap="outerHTML">
+      <summary class="bottone secondario" title="Aggiungi a un grafo" aria-label="Aggiungi a un grafo">{{ icona("grafi") }}Aggiungi a un grafo</summary>
+      <div class="popover"><p>Un attimo…</p></div></details>
   </div>
 
   <div class="riassunto-completo">
     {% for paragrafo in n.riassunto.split("\n") if paragrafo.strip() %}<p>{{ paragrafo }}</p>{% endfor %}
   </div>
+
+  <section class="riquadro" aria-labelledby="t-note">
+    <h2 id="t-note">Note</h2>
+    {% include "nota.html" %}
+  </section>
+
+  {% if in_grafi %}
+  <section class="riquadro" aria-labelledby="t-grafi">
+    <h2 id="t-grafi">Grafi</h2>
+    <ul class="elenco-grafi">
+      {% for g, sezione in in_grafi %}
+      <li><span><a href="/grafi/{{ g.id }}">{{ g.nome }}</a><br><span class="sottotitolo">{{ "nella sezione «" ~ sezione.titolo ~ "»" if sezione else "sotto la radice" }}</span></span>
+        <a class="bottone secondario piccolo" href="/grafi/{{ g.id }}">Apri il grafo</a></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
 
   <section class="riquadro" aria-labelledby="t-pertinenza">
     <h2 id="t-pertinenza">Pertinenza</h2>

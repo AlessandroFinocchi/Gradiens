@@ -39,12 +39,28 @@ _Evitare_: interesse, cluster, storia
 Argomento che l'utente crea o marca perché raccolga tutte le notizie su un soggetto ampio (es. "GTA 6"), con una descrizione facoltativa per l'LLM. L'LLM vi assegna ogni notizia che lo riguarda, anche se è un evento preciso. Non viene cancellato quando resta senza notizie, ma le sue notizie seguono la regola dei 7 giorni. A differenza dell'Interesse non filtra le notizie: le raggruppa.
 _Evitare_: categoria, argomento generale
 
+**Grafo**:
+Insieme di notizie che l'utente collega a mano, con una radice che porta il nome del grafo, Sezioni e Collegamenti. A differenza dell'Argomento non lo assegna l'LLM e non segue un ordine di tempo. Una notizia in un grafo non viene cancellata dopo 7 giorni. Si mostra a riquadri o a nodi, a scelta per ogni grafo.
+_Evitare_: mappa, rete, diagramma, mappa mentale
+
+**Sezione**:
+Parte di un Grafo con un titolo e un colore, che contiene notizie e altre sezioni. Ogni notizia o sezione sta in al più una sezione dello stesso grafo. Da non confondere con le sezioni delle Impostazioni o con la sezione Notizie della sidebar.
+_Evitare_: gruppo, cartella, nodo intermedio
+
+**Collegamento**:
+Freccia che l'utente traccia da una notizia a un'altra dello stesso Grafo, con un'etichetta breve facoltativa. È distinta dall'appartenenza a una Sezione, che nella visualizzazione a nodi si disegna come freccia tratteggiata.
+_Evitare_: arco, relazione, link
+
+**Nota**:
+Testo formattato che l'utente scrive su una Notizia; una sola per notizia, la stessa nel Grafo e nella pagina della notizia. Si cancella con la notizia.
+_Evitare_: commento, annotazione, appunto
+
 **Cuore**:
 Segno che l'utente mette su una notizia che gli è interessata. Una notizia con il cuore entra nell'Archivio e contribuisce al Raffinamento degli Interessi.
 _Evitare_: preferito, stella, mi piace, like
 
 **Archivio**:
-L'insieme delle notizie con il Cuore, conservate senza limite di tempo. Le notizie fuori dall'archivio vengono cancellate 7 giorni dopo la pubblicazione.
+L'insieme delle notizie con il Cuore, conservate senza limite di tempo. Le notizie fuori dall'archivio e da ogni Grafo vengono cancellate 7 giorni dopo la pubblicazione.
 _Evitare_: preferiti, salvate, storico
 
 **Finestra di raccolta**:

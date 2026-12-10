@@ -54,8 +54,6 @@ class Interesse(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     nome: Mapped[str] = mapped_column(String(80), unique=True)
     descrizione: Mapped[str] = mapped_column(Text)
-    raffinamento: Mapped[str | None] = mapped_column(Text)
-    ultima_proposta_il: Mapped[datetime | None]  # INT-04: contano i cuori messi dopo questa data
 
 
 class CanaleYoutube(Base):
@@ -134,13 +132,16 @@ class Notizia(Base):
 
 
 class Argomento(Base):
-    """Un singolo evento e la sua evoluzione (ESE-08), non un tema generale."""
+    """Un singolo evento e la sua evoluzione (ESE-08), oppure un tema scelto dall'utente (ESE-08b)."""
 
     __tablename__ = "argomenti"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     nome: Mapped[str] = mapped_column(String(200))
     creato_il: Mapped[datetime]
+    # ESE-08b: raccoglie ogni notizia sul soggetto, resta anche vuoto; la descrizione la legge l'LLM.
+    tema: Mapped[bool] = mapped_column(default=False)
+    descrizione: Mapped[str | None] = mapped_column(Text)
     # Riassunto dell'evoluzione, chiesto dall'utente (decisione 72): quando e su quante notizie è stato scritto.
     evoluzione: Mapped[str | None] = mapped_column(Text)
     evoluzione_il: Mapped[datetime | None]
@@ -161,19 +162,15 @@ class Pertinenza(Base):
 
 
 class Proposta(Base):
-    """Proposta dell'LLM da approvare (INT-04, INT-06): un raffinamento per un interesse, oppure,
-    senza interesse, un interesse nuovo con nome e descrizione."""
+    """Proposta dell'LLM da approvare (INT-06): un interesse nuovo con nome e descrizione."""
 
     __tablename__ = "proposte"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    interesse_id: Mapped[int | None] = mapped_column(ForeignKey("interessi.id", ondelete="CASCADE"))
-    testo: Mapped[str] = mapped_column(Text)  # raffinamento proposto, oppure descrizione del nuovo interesse
-    nome: Mapped[str | None] = mapped_column(String(80))  # solo per un interesse nuovo
+    testo: Mapped[str] = mapped_column(Text)  # descrizione del nuovo interesse
+    nome: Mapped[str | None] = mapped_column(String(80))
     notizie: Mapped[int]  # notizie con il cuore da cui nasce
     creata_il: Mapped[datetime]
-
-    interesse: Mapped[Interesse | None] = relationship()
 
 
 class NotiziaVista(Base):
@@ -183,3 +180,17 @@ class NotiziaVista(Base):
 
     url: Mapped[str] = mapped_column(String(1000), primary_key=True)
     vista_il: Mapped[datetime]
+
+
+class NotiziaDaRiprovare(Base):
+    """Notizie rimandate perché la fonte ha limitato le richieste (es. YouTube che blocca l'IP): si riprovano
+    alle esecuzioni successive anche se sono uscite dal feed, finché restano nella finestra di raccolta."""
+
+    __tablename__ = "notizie_da_riprovare"
+
+    url: Mapped[str] = mapped_column(String(1000), primary_key=True)
+    tipo: Mapped[str] = mapped_column(String(6))
+    fonte: Mapped[str] = mapped_column(String(200))
+    titolo: Mapped[str] = mapped_column(Text)
+    sommario: Mapped[str] = mapped_column(Text)
+    pubblicata_il: Mapped[datetime]

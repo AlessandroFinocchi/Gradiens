@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from gradiens.dati import impostazioni, interessi, notizie
+from gradiens.dati import argomenti, impostazioni, interessi, notizie
 from gradiens.dati.database import crea_motore, fabbrica_sessioni, migra
 from gradiens.dati.modelli import Argomento, CategoriaArxiv, Esecuzione, Notizia, Pertinenza, Proposta
 from gradiens.esecuzione import prompt
@@ -327,6 +327,95 @@ def test_youtube_short_trascrizione_assente_diretta_e_canale_irraggiungibile(ses
     assert all(len(m) < 70_000 for _, m in finto.chiamate)  # contenuto troncato prima di Claude
 
 
+def test_video_bloccati_da_youtube_si_riprovano_anche_fuori_dal_feed(sessioni):
+    """Il blocco non è un errore: il video resta da riprovare e torna anche quando il feed non lo ha più
+    (il feed ha solo gli ultimi 15 video). Un video di un canale tolto dalle fonti non torna."""
+    from gradiens.dati.modelli import NotiziaDaRiprovare
+    from gradiens.fonti import FonteBloccata
+
+    with sessioni() as s:
+        impostazioni.aggiungi_canale(s, "UC" + "a" * 22, "Lab di Sicurezza")
+        s.add(
+            NotiziaDaRiprovare(
+                url="https://www.youtube.com/watch?v=tolto",
+                tipo="video",
+                fonte="Canale tolto",
+                titolo="sicurezza-alta-tolto",
+                sommario="",
+                pubblicata_il=notizie.adesso(),
+            )
+        )
+        s.commit()
+    video = candidata("sicurezza-alta-video")
+    video.tipo, video.url, video.fonte = "video", "https://www.youtube.com/watch?v=abc", "Lab di Sicurezza"
+    feed, bloccata = [video], True
+
+    async def raccogli_yt(client, canale, dal):
+        return [replace(c) for c in feed]
+
+    async def completa(client, c):
+        if bloccata:
+            raise FonteBloccata("YouTube ha limitato le richieste")
+        c.contenuto = "trascrizione"
+        return c
+
+    fonti = {**raccolta(), "youtube": SimpleNamespace(raccogli=raccogli_yt, completa=completa)}
+
+    async def esegui_una():
+        esecutore = Esecutore(sessioni, fabbrica_provider=lambda n: Finto(risponditore), fonti=fonti)
+        esecutore.avvia("cli")
+        await esecutore.attendi()
+
+    asyncio.run(esegui_una())
+    with sessioni() as s:
+        yt = json.loads(s.scalars(select(Esecuzione)).one().metriche)["fonti"]["youtube"]
+        assert (yt["bloccate"], yt["errori"], yt["mostrate"]) == (1, 0, 0)
+        assert not notizie.gia_viste(s, [video.url])
+        assert [r.url for r in s.scalars(select(NotiziaDaRiprovare))] == [video.url]  # il canale tolto non c'è più
+
+    feed, bloccata = [], False  # il giorno dopo: uscito dal feed, YouTube non blocca più
+    asyncio.run(esegui_una())
+    with sessioni() as s:
+        assert [n.url for n in s.scalars(select(Notizia))] == [video.url]
+        assert notizie.da_riprovare(s, notizie.adesso() - timedelta(days=7)) == []
+
+
+def test_esecuzione_solo_delle_fonti_scelte(sessioni):
+    """Per ripetere solo YouTube dopo un blocco: arXiv non si legge e le metriche dicono quali fonti."""
+    with sessioni() as s:
+        impostazioni.aggiungi_canale(s, "UC" + "a" * 22, "Lab di Sicurezza")
+    video = candidata("sicurezza-alta-video")
+    video.tipo, video.url, video.fonte = "video", "https://www.youtube.com/watch?v=abc", "Lab di Sicurezza"
+
+    async def arxiv_vietato(client, categorie, dal):
+        raise AssertionError("arXiv non era tra le fonti scelte")
+
+    async def raccogli_yt(client, canale, dal):
+        return [video]
+
+    async def completa(client, c):
+        return c
+
+    fonti = {
+        "arxiv": SimpleNamespace(raccogli=arxiv_vietato),
+        "youtube": SimpleNamespace(raccogli=raccogli_yt, completa=completa),
+    }
+
+    async def prova():
+        esecutore = Esecutore(sessioni, fabbrica_provider=lambda n: Finto(risponditore), fonti=fonti)
+        esecutore.avvia("dashboard", ["youtube"])
+        assert esecutore.avanzamento.solo == ["youtube"]
+        await esecutore.attendi()
+
+    asyncio.run(prova())
+    with sessioni() as s:
+        esecuzione = s.scalars(select(Esecuzione)).one()
+        metriche = json.loads(esecuzione.metriche)
+        assert esecuzione.stato == "completata" and metriche["solo"] == ["youtube"]
+        assert set(metriche["fonti"]) == {"youtube"}
+        assert [n.url for n in s.scalars(select(Notizia))] == [video.url]
+
+
 def test_siti_stato_guasti_e_rigenerazione_dopo_tre(sessioni):
     from gradiens.dati import siti as dati_siti
     from gradiens.dati.modelli import Sito
@@ -541,6 +630,33 @@ def test_argomenti_a_fine_esecuzione(sessioni):
     assert "(nessuno)" in sistema
 
 
+def test_le_notizie_vanno_nel_tema(sessioni):
+    """ESE-08b: l'LLM vede il tema con la descrizione; un "nuovo" con il nome del tema non crea un doppione."""
+    with sessioni() as s:
+        id_tema = argomenti.crea_tema(s, "Tema ASL", "Tutto sulla ASL.")
+
+    def nel_tema(sistema, messaggio, schema):
+        if schema is prompt.SCHEMA_ARGOMENTI:
+            voci = json.loads(messaggio)
+            return {
+                "assegnazioni": [
+                    {"notizia": voci[0]["id"], "argomento": id_tema},
+                    {"notizia": voci[1]["id"], "nuovo": "tema asl"},
+                ]
+            }
+        return risponditore(sistema, messaggio, schema)
+
+    _, _, _, finto = esegui(
+        sessioni,
+        raccolta(candidata("sicurezza-alta-attacco-1"), candidata("sicurezza-alta-attacco-2")),
+        provider=Finto(nel_tema),
+    )
+    sistema = next(sis for sis, _ in finto.chiamate if "passo degli argomenti" in sis)
+    assert f"[{id_tema}] Tema ASL: Tutto sulla ASL." in sistema
+    with sessioni() as s:
+        assert [len(a.notizie) for a in s.scalars(select(Argomento))] == [2]
+
+
 def test_passo_degli_argomenti_fallito_non_ferma_l_esecuzione(sessioni):
     def guasto(sistema, messaggio, schema):
         if schema is prompt.SCHEMA_ARGOMENTI:
@@ -566,8 +682,8 @@ def test_nuovo_argomento_con_il_nome_di_uno_esistente_non_crea_doppioni(sessioni
         assert len(s.scalars(select(Argomento)).one().notizie) == 2
 
 
-def test_proposta_di_raffinamento_a_fine_esecuzione(sessioni):
-    """INT-04: 3 cuori nuovi su notizie pertinenti, e alla fine dell'esecuzione c'è una proposta."""
+def test_proposta_di_nuovo_interesse_a_fine_esecuzione(sessioni):
+    """INT-06: 3 cuori nuovi, e alla fine dell'esecuzione c'è una proposta di interesse nuovo."""
     with sessioni() as s:
         for nome in ("a", "b", "c"):
             s.add(
@@ -587,19 +703,16 @@ def test_proposta_di_raffinamento_a_fine_esecuzione(sessioni):
         s.commit()
 
     def con_proposta(sistema, messaggio, schema):
-        if schema is prompt.SCHEMA_RAFFINAMENTO:
-            assert "attacchi informatici" in sistema  # descrizione dell'utente, da non cambiare
-            return {"raffinamento": "Soprattutto ransomware nella sanità."}
-        if schema is prompt.SCHEMA_NUOVO_INTERESSE:  # INT-06: gli stessi cuori, con i punteggi per interesse
-            assert '"punteggi": {"' in messaggio and ": 90}" in messaggio
-            return {"nome": "", "descrizione": ""}  # tutto già coperto: nessun interesse nuovo
+        if schema is prompt.SCHEMA_NUOVO_INTERESSE:  # i cuori, con i punteggi per interesse
+            assert "attacchi informatici" in sistema and '"punteggi": {"' in messaggio and ": 90}" in messaggio
+            return {"nome": "Sanità", "descrizione": "Attacchi agli ospedali."}
         return risponditore(sistema, messaggio, schema)
 
     esecuzione, _, _, _ = esegui(sessioni, raccolta(candidata("sicurezza-alta")), provider=Finto(con_proposta))
     assert esecuzione.stato == "completata"
     with sessioni() as s:
         [p] = s.scalars(select(Proposta)).all()
-        assert (p.interesse_id, p.testo, p.notizie) == (1, "Soprattutto ransomware nella sanità.", 3)
+        assert (p.nome, p.testo, p.notizie) == ("Sanità", "Attacchi agli ospedali.", 3)
 
 
 def test_senza_claude_code_collegato_l_esecuzione_non_parte(sessioni):

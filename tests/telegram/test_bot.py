@@ -117,6 +117,17 @@ def test_messaggio_di_fine_esecuzione(ambiente):
     assert len(tastiera.inline_keyboard) == 4
 
 
+def test_esecuzione_solo_di_youtube_nel_messaggio(ambiente):
+    client, id = ambiente
+    with client.app.state.sessioni() as s:
+        esecuzioni.termina(s, id, "completata", {"solo": ["youtube"], "fonti": {"youtube": {"esaminate": 3}}})
+    b, inviati = bot_di(client)
+    asyncio.run(b.invia_esecuzione(id))
+    testo = inviati[0][1]
+    assert " · solo YouTube" in testo.splitlines()[0]
+    assert "arXiv" not in testo and "Siti web" not in testo  # niente "nessuna notizia nuova" per le fonti non raccolte
+
+
 def test_comandi(ambiente):
     client, _ = ambiente
     esecutore = EsecutoreFinto()
@@ -357,6 +368,15 @@ def test_fonti_con_problemi_nel_messaggio_di_fine_esecuzione(ambiente):
     assert "e.org" not in testo.split("Fonti con problemi")[1] and "nature.com" not in testo  # gli esiti normali no
     assert "• Canale &lt;3&gt;: non raggiungibile" in testo and "Canale &lt;4&gt;" not in testo  # al massimo 5
     assert "… e altre 2: le trovi nel resoconto, nella dashboard." in testo
+
+
+def test_youtube_che_limita_le_richieste_nel_messaggio_di_fine_esecuzione(ambiente):
+    client, id = ambiente
+    with client.app.state.sessioni() as s:
+        esecuzioni.termina(s, id, "completata", {"fonti": {"youtube": {"esaminate": 12, "bloccate": 10}}})
+    b, inviati = bot_di(client)
+    asyncio.run(b.invia_esecuzione(id))
+    assert "⚠️ YouTube ha limitato le richieste: 10 notizie si riprovano alla prossima esecuzione." in inviati[0][1]
 
 
 class ApplicazioneFinta:

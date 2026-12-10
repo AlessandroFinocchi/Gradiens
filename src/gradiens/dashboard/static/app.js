@@ -15,6 +15,22 @@ document.addEventListener("click", (e) => {
   if (finestra?.tagName === "DIALOG" && (e.target.closest("[data-chiudi]") || e.target === finestra)) finestra.close();
 });
 
+// Box delle azioni (Timeline, pagina dell'argomento, Nuovo tema): uno alla volta. Un clic o il fuoco fuori dal box
+// lo chiude, Esc anche. Il clic sul suo bottone lo chiude da solo, perché <details> è nativo.
+const POPOVER = "details:has(> .popover)[open]";
+for (const evento of ["click", "focusin"]) {
+  document.addEventListener(evento, (e) => {
+    for (const d of document.querySelectorAll(POPOVER)) if (!d.contains(e.target)) d.open = false;
+  });
+}
+document.addEventListener("keydown", (e) => {
+  const d = e.key === "Escape" && document.activeElement?.closest(POPOVER);
+  if (d) {
+    d.open = false;
+    d.querySelector("summary").focus();
+  }
+});
+
 // Clic sul simbolo di Gradiens: la sidebar resta espansa o torna a espandersi solo al passaggio (decisione 68).
 document.addEventListener("sidebar-cambiata", (e) => {
   const fissa = e.detail.value;
@@ -31,11 +47,13 @@ document.addEventListener("tema-cambiato", (e) => {
   else document.documentElement.setAttribute("data-theme", tema);
 });
 
-// Fine di un'esecuzione: si ricarica la parte della pagina che ne dipende (elenco delle notizie o Home).
-document.addEventListener("esecuzione-finita", () => {
-  const parte = document.querySelector("#elenco, #home");
-  if (parte) htmx.ajax("GET", location.href, { target: `#${parte.id}`, select: `#${parte.id}`, swap: "outerHTML" });
-});
+// Inizio e fine di un'esecuzione: si ricarica la parte della pagina che ne dipende (elenco delle notizie o Home).
+for (const evento of ["esecuzione-iniziata", "esecuzione-finita"]) {
+  document.addEventListener(evento, () => {
+    const parte = document.querySelector("#elenco, #home");
+    if (parte) htmx.ajax("GET", location.href, { target: `#${parte.id}`, select: `#${parte.id}`, swap: "outerHTML" });
+  });
+}
 
 // Pannello di fonti e interessi (decisione 69): a destra sempre aperto; su schermi stretti sta sopra l'elenco e
 // parte chiuso per non coprirlo. Si riallinea quando la finestra cambia larghezza. Stessa soglia di stile.css.
@@ -46,9 +64,16 @@ function apriPannello() {
 }
 schermoStretto.addEventListener("change", apriPannello);
 
+// Altezza della testata ferma, per tenere il pannello di fonti e interessi subito sotto (decisione 75).
+const altezzaTestata = new ResizeObserver(([voce]) => {
+  document.documentElement.style.setProperty("--altezza-testata", `${voce.target.offsetHeight}px`);
+});
+
 // Indirizzo diretto a una sezione, es. /#impostazioni/aspetto (UI-10).
 document.addEventListener("DOMContentLoaded", () => {
   apriPannello();
+  const testata = document.querySelector(".con-pannello > .testata");
+  if (testata) altezzaTestata.observe(testata);
   const m = location.hash.match(/^#impostazioni\/([\w-]+)$/);
   if (m) htmx.ajax("GET", `/impostazioni/${m[1]}`, "#impostazioni");
 });

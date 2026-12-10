@@ -17,6 +17,7 @@ from gradiens.dashboard.comune import (
     SOLO_DAL_PC,
     TIPI,
     Sessione,
+    avvisi_limiti,
     cambio_versione,
     dal_pc,
     frammento,
@@ -73,6 +74,7 @@ def home(request: Request, s: Sessione):
         proposte=proposte.pendenti(s),
         avviso_login=claude_code.avviso_login(),
         avviso_versione=riepilogo and cambio_versione(riepilogo),
+        avvisi_limiti=avvisi_limiti(riepilogo) if riepilogo else [],
         argomenti_nuovi=[r for r in argomenti.timeline(s, ultima and ultima.id) if r.nuove],  # UI-02, avvisi
         storico=[(e, esecuzioni.riepilogo(e)) for e in esecuzioni.storico(s)],
     )
@@ -83,7 +85,10 @@ def resoconto(request: Request, s: Sessione, id: int):
     esecuzione = s.get(Esecuzione, id)
     if esecuzione is None:
         raise HTTPException(404, "Esecuzione inesistente")
-    return pagina(request, s, "resoconto", "home", e=esecuzione, riepilogo=esecuzioni.riepilogo(esecuzione))
+    riepilogo = esecuzioni.riepilogo(esecuzione)
+    return pagina(
+        request, s, "resoconto", "home", e=esecuzione, riepilogo=riepilogo, avvisi_limiti=avvisi_limiti(riepilogo)
+    )
 
 
 # ---------- Timeline e argomenti (UI-09, ESE-08) ----------
@@ -95,17 +100,37 @@ def _ultima_id(s) -> int | None:
 
 
 @router.get("/timeline", response_class=HTMLResponse)
-def timeline(request: Request, s: Sessione):
+def timeline(request: Request, s: Sessione, cuore: str = ""):
+    """Temi in cima e argomenti sotto (UI-09). Filtro sul cuore: "si" quelli con almeno una notizia con il
+    cuore, "no" quelli senza."""
+    completo = argomenti.timeline(s, _ultima_id(s))
+    filtro = cuore in ("si", "no")
+    elenco = [r for r in completo if not filtro or (r.in_archivio > 0) == (cuore == "si")]
     return pagina(
-        request, s, "timeline", "timeline", elenco=argomenti.timeline(s, _ultima_id(s)), tutti=argomenti.tutti(s)
+        request,
+        s,
+        "timeline",
+        "timeline",
+        temi=[r for r in elenco if r.argomento.tema],
+        elenco=[r for r in elenco if not r.argomento.tema],
+        ci_sono_argomenti=any(not r.argomento.tema for r in completo),
+        filtro=filtro,
+        cuore=cuore,
+        tutti=argomenti.tutti(s),
     )
+
+
+@router.post("/temi")
+def crea_tema(s: Sessione, nome: Annotated[str, Form()], descrizione: Annotated[str, Form()] = ""):
+    _azione(s, lambda: argomenti.crea_tema(s, nome, descrizione))
+    return _dopo()
 
 
 @router.get("/argomenti/{id}", response_class=HTMLResponse)
 def pagina_argomento(request: Request, s: Sessione, id: int):
     r = argomenti.riassunto(s, id, _ultima_id(s))
     if r is None:
-        raise HTTPException(404, "Argomento inesistente o senza notizie")
+        raise HTTPException(404, "Argomento inesistente o senza notizie")  # un tema si apre anche vuoto
     return pagina(
         request,
         s,
@@ -123,9 +148,9 @@ def _dopo(indirizzo: str | None = None) -> Response:
     return Response(status_code=204, headers={"HX-Redirect": indirizzo} if indirizzo else {"HX-Refresh": "true"})
 
 
-def _azione(s, azione) -> None:
+def _azione(s, azione):
     try:
-        azione()
+        return azione()
     except ImpostazioneNonValida as errore:
         s.rollback()
         raise HTTPException(422, str(errore)) from None
@@ -136,6 +161,19 @@ def _azione(s, azione) -> None:
 @router.post("/argomenti/{id}/rinomina")
 def rinomina_argomento(s: Sessione, id: int, nome: Annotated[str, Form()]):
     _azione(s, lambda: argomenti.rinomina(s, id, nome))
+    return _dopo()
+
+
+@router.post("/argomenti/{id}/tema")
+def tema_argomento(s: Sessione, id: int, tema: Annotated[bool, Form()] = False):
+    """UI-09: l'interruttore "Raccogli tutto il tema". Senza tema e senza notizie l'argomento non c'è più (ESE-10)."""
+    rimasto = _azione(s, lambda: argomenti.imposta_tema(s, id, tema))
+    return _dopo(None if rimasto else "/timeline")
+
+
+@router.post("/argomenti/{id}/descrizione")
+def descrizione_tema(s: Sessione, id: int, descrizione: Annotated[str, Form()] = ""):
+    _azione(s, lambda: argomenti.salva_descrizione(s, id, descrizione))
     return _dopo()
 
 
@@ -305,23 +343,65 @@ def cuore(request: Request, s: Sessione, id: int):
 # ---------- Esecuzione dalla dashboard (ESE-01) ----------
 
 
+def _sezione(sezione: str | None) -> str | None:
+    """La pagina Notizie da cui arriva la richiesta: il suo bottone raccoglie solo quella fonte. None: la Home."""
+    if sezione is not None and sezione not in FONTI:
+        raise HTTPException(404, "Fonte inesistente")
+    return sezione
+
+
 @router.post("/esecuzione", response_class=HTMLResponse)
-async def avvia_esecuzione(request: Request):
+async def avvia_esecuzione(
+    request: Request, s: Sessione, sezione: str | None = None, fonte: Annotated[list[str] | None, Form()] = None
+):
+    """Dalla Home con le fonti scelte, da una pagina Notizie con la sua sola fonte (es. YouTube dopo un blocco)."""
+    sezione = _sezione(sezione)
+    solo = [sezione] if sezione else [f for f in FONTI if f in (fonte or [])]
+    if not solo:
+        return frammento(
+            request,
+            "avanzamento",
+            risposta=True,
+            ultima=esecuzioni.ultima(s),
+            sezione=sezione,
+            errore="Scegli almeno una fonte.",
+        )
     try:
-        request.app.state.esecutore.avvia("dashboard")
+        request.app.state.esecutore.avvia("dashboard", None if len(solo) == len(FONTI) else solo)
     except GiaInCorso:
         pass  # ESE-02: si mostra l'avanzamento di quella già in corso
-    return frammento(request, "avanzamento", avanzamento=request.app.state.esecutore.avanzamento)
+    risposta = frammento(
+        request,
+        "avanzamento",
+        risposta=True,
+        avanzamento=request.app.state.esecutore.avanzamento,
+        ultima=esecuzioni.ultima(s),
+        sezione=sezione,
+    )
+    risposta.headers["HX-Trigger"] = json.dumps({"esecuzione-iniziata": True})
+    return risposta
 
 
 @router.get("/esecuzione/avanzamento", response_class=HTMLResponse)
-def avanzamento(request: Request, s: Sessione):
+def avanzamento(request: Request, s: Sessione, sezione: str | None = None, in_corso: bool = False):
+    """Ogni 2 secondi durante un'esecuzione (`in_corso`), ogni 10 senza: così le pagine già aperte vedono partire
+    anche quella programmata."""
+    sezione = _sezione(sezione)
     attuale = request.app.state.esecutore.avanzamento
+    if attuale is None and not in_corso:
+        return Response(status_code=204)  # niente di nuovo: bottone e fonti scelte restano come sono
     risposta = frammento(
-        request, "avanzamento", avanzamento=attuale, ultima=esecuzioni.ultima(s), mostra_esito=attuale is None
+        request,
+        "avanzamento",
+        risposta=True,
+        avanzamento=attuale,
+        ultima=esecuzioni.ultima(s),
+        mostra_esito=attuale is None,
+        sezione=sezione,
     )
-    if attuale is None:  # finita: la pagina ricarica l'elenco
-        risposta.headers["HX-Trigger"] = json.dumps({"esecuzione-finita": True})
+    if attuale is None or not in_corso:  # finita o appena partita: la pagina ricarica l'elenco o la Home
+        evento = "esecuzione-finita" if attuale is None else "esecuzione-iniziata"
+        risposta.headers["HX-Trigger"] = json.dumps({evento: True})
     return risposta
 
 

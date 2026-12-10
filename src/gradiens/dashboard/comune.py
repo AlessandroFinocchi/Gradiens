@@ -1,6 +1,5 @@
 """Parti comuni della dashboard: template, filtri Jinja, sessione del database."""
 
-import difflib
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -73,24 +72,6 @@ def data_relativa(d: datetime) -> str:
     return f"il {ora.day} {MESI[ora.month - 1]} alle {ora:%H:%M}"
 
 
-def evidenzia(attuale: str, proposto: str) -> list[tuple[str, bool]]:
-    """Il testo proposto a pezzi, con True per i pezzi nuovi rispetto all'attuale (INT-04).
-    Le parole si confrontano senza punteggiatura né maiuscole; le parole nuove vicine stanno in un pezzo solo."""
-
-    def pulita(parola: str) -> str:
-        return parola.strip(".,;:!?()«»\"'").casefold()
-
-    dopo = proposto.split()
-    pezzi: list[tuple[str, bool]] = []
-    confronto = difflib.SequenceMatcher(
-        a=[pulita(p) for p in attuale.split()], b=[pulita(p) for p in dopo], autojunk=False
-    )
-    for op, _, _, j1, j2 in confronto.get_opcodes():
-        if j1 < j2:
-            pezzi.append((" ".join(dopo[j1:j2]), op in ("insert", "replace")))
-    return pezzi
-
-
 def durata(secondi: float | None) -> str:
     if secondi is None:
         return "—"
@@ -110,6 +91,16 @@ def cambio_versione(riepilogo: dict) -> str | None:
     )
 
 
+def avvisi_limiti(riepilogo: dict) -> list[str]:
+    """Fonti che hanno limitato le richieste (es. YouTube che blocca l'IP): le notizie rimandate non sono perse."""
+    return [
+        f"{FONTI[nome][1] if nome in FONTI else nome} ha limitato le richieste: "
+        f"{n} {'notizia si riprova' if n == 1 else 'notizie si riprovano'} alla prossima esecuzione."
+        for nome, f in riepilogo.get("fonti", {}).items()
+        if (n := f.get("bloccate", 0))
+    ]
+
+
 def migliaia(n: int) -> str:
     return f"{n:,}".replace(",", ".")
 
@@ -124,6 +115,7 @@ modelli.env.filters.update(
     data_lunga=data_lunga,
     data_relativa=data_relativa,
     durata=durata,
+    fonte=lambda nome: FONTI[nome][1] if nome in FONTI else nome,
     migliaia=migliaia,
     token_brevi=token_brevi,
 )
@@ -134,7 +126,6 @@ modelli.env.globals.update(
     AVVIATA_DA=AVVIATA_DA,
     STATI_BUONI=STATI_BUONI,
     nome_fonte=nome_fonte,
-    evidenzia=evidenzia,
 )
 
 

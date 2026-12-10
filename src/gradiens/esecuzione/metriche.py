@@ -13,6 +13,7 @@ from gradiens.fonti import Candidata
 @dataclass
 class Avanzamento:
     esecuzione_id: int
+    solo: list[str] | None = None  # fonti scelte ("siti", "youtube", "arxiv"); None: tutte
     fase: str = "raccolta"
     fatti: int = 0
     totale: int = 0
@@ -36,6 +37,7 @@ class Contatori:
     scartate_valutazione: int = 0
     mostrate: int = 0
     errori: int = 0
+    bloccate: int = 0  # rimandate perché la fonte ha limitato le richieste (es. YouTube): non sono errori
     stati: list[dict] = field(default_factory=list)
     problemi: list[dict] = field(default_factory=list)
     notizie_escluse: list[dict] = field(default_factory=list)

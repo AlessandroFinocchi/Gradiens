@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "icone.html" import icona with context %}
+{% from "stato_esecuzione.html" import esecuzione_in_testata %}
 {# Pagine Notizie, una per Siti web, YouTube e arXiv (UI-04), e Archivio (UI-08): stesso elenco, filtri e ordinamenti
    (UI-06, UI-07). Fonti e interessi sono caselle nel pannello a destra, fuori dal <form> ma legate a lui con
    form="filtri" (decisione 69). #}
@@ -13,7 +14,7 @@
         <h1>{{ titolo }}</h1>
         <div class="sottotitolo">
           {% if archivio %}Notizie con il cuore, conservate senza limite di tempo. Togliendo il cuore, una notizia torna alla regola dei 7 giorni.
-          {% else %}Ultimi 7 giorni{% if ultima %} · ultima esecuzione {{ ultima.avviata_il|data_relativa }}{% if ultima.stato != "completata" %} ({{ ultima.stato | replace("_", " ") }}){% endif %}{% endif %}
+          {% else %}Ultimi 7 giorni{{ esecuzione_in_testata(avanzamento, ultima, con_ultima=true) }}
           {% endif %}
         </div>
       </div>
@@ -51,7 +52,8 @@
       </select>
     </form>
   </header>
-  {# Sul telefono il pannello sta sopra l'elenco e parte chiuso (app.js). #}
+  {# Sul telefono il pannello sta sopra l'elenco e parte chiuso (app.js). A schermo largo resta fermo sotto la testata
+     mentre l'elenco scorre, e scorre per conto suo se è più alto dello schermo (decisione 75). #}
   <details class="pannello-filtri" id="pannello-filtri" open>
     <summary>Fonti e interessi</summary>
     {# Solo le fonti dei tipi selezionati: si aggiorna con l'elenco (hx-select-oob). #}

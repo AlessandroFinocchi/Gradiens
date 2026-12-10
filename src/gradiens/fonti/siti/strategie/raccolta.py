@@ -15,6 +15,9 @@ class Raccolta:
     bloccata: bool = False  # il sito rifiuta i client automatici
     guasti: list[str] = field(default_factory=list)  # guasti veri (WEB-24), in frasi per l'utente
     piu_recente: datetime | None = None  # feed: data della voce del sito più recente, anche se più vecchia di `dal`
+    # feed: data di pubblicazione di ogni voce, anche fuori finestra. Vale su quella delle strategie successive: il
+    # lastmod della sitemap è l'ultima modifica e fa sembrare nuovo un articolo vecchio appena ritoccato.
+    pubblicate: dict[str, datetime] = field(default_factory=dict)
 
     def errore(self, pagina: Pagina, cosa: str) -> None:
         if pagina.codice == TETTO:

@@ -25,19 +25,19 @@ Descrizione salvata di come trovare gli articoli di un sito web: perimetro, feed
 _Evitare_: configurazione del sito, regole, adattatore
 
 **Interesse**:
-Qualcosa che interessa all'utente. È formato da un nome (usato nei filtri), una descrizione scritta dall'utente e un Raffinamento facoltativo; la descrizione e il raffinamento servono insieme al filtro LLM.
+Qualcosa che interessa all'utente. È formato da un nome (usato nei filtri) e da una descrizione scritta dall'utente, che serve al filtro LLM.
 _Evitare_: tema, categoria, tag
 
-**Raffinamento**:
-Testo associato a un Interesse e separato dalla sua descrizione, che precisa ciò che interessa all'utente sulla base delle notizie con il Cuore. L'utente lo può modificare o azzerare.
-_Evitare_: descrizione appresa, profilo
-
-**Proposta di raffinamento**:
-Un nuovo testo di Raffinamento, oppure un nuovo Interesse, generato dall'LLM aggregando le notizie con il Cuore. Entra in vigore solo se l'utente lo approva.
+**Proposta di nuovo interesse**:
+Un nuovo Interesse, con nome e descrizione, generato dall'LLM dalle notizie con il Cuore. Entra in vigore solo se l'utente lo approva. Il Raffinamento degli interessi è stato tolto il 10 dic 2026 (decisione 74).
 
 **Argomento**:
-Una storia precisa che si sviluppa nel tempo, come un singolo evento e la sua evoluzione (es. "Attacco ransomware alla ASL X", non "attacchi ransomware"). Raggruppa le notizie che ne seguono gli sviluppi e appare come timeline.
-_Evitare_: tema, interesse, cluster, storia
+Una storia precisa che si sviluppa nel tempo, come un singolo evento e la sua evoluzione (es. "Attacco ransomware alla ASL X", non "attacchi ransomware"). Raggruppa le notizie che ne seguono gli sviluppi e appare come timeline. Lo assegna l'LLM; fa eccezione il Tema.
+_Evitare_: interesse, cluster, storia
+
+**Tema**:
+Argomento che l'utente crea o marca perché raccolga tutte le notizie su un soggetto ampio (es. "GTA 6"), con una descrizione facoltativa per l'LLM. L'LLM vi assegna ogni notizia che lo riguarda, anche se è un evento preciso. Non viene cancellato quando resta senza notizie, ma le sue notizie seguono la regola dei 7 giorni. A differenza dell'Interesse non filtra le notizie: le raggruppa.
+_Evitare_: categoria, argomento generale
 
 **Grafo**:
 Insieme di notizie che l'utente collega a mano, con una radice che porta il nome del grafo, Sezioni e Collegamenti. A differenza dell'Argomento non lo assegna l'LLM e non segue un ordine di tempo. Una notizia in un grafo non viene cancellata dopo 7 giorni. Si mostra a riquadri o a nodi, a scelta per ogni grafo.

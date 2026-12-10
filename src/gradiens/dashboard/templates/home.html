@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "icone.html" import icona with context %}
-{% from "stato_esecuzione.html" import stato_esecuzione %}
+{% from "stato_esecuzione.html" import stato_esecuzione, esecuzione_in_testata %}
 {# Home (UI-02): ultima esecuzione, avvisi, in evidenza, storico. Si ricarica alla fine di un'esecuzione (#home). #}
 {% block titolo %}Home{% endblock %}
 {% block contenuto %}
@@ -10,7 +10,7 @@
       <div>
         <h1>Home</h1>
         <div class="sottotitolo">
-          {% if prossima %}Prossima esecuzione programmata {{ prossima|data_relativa }}{% else %}Programmazione in pausa{% endif %}
+          {% if prossima %}Prossima esecuzione programmata {{ prossima|data_relativa }}{% else %}Programmazione in pausa{% endif %}{{ esecuzione_in_testata(avanzamento, ultima, con_ultima=false) }}
         </div>
       </div>
       {% include "avanzamento.html" %}
@@ -28,6 +28,7 @@
         <div class="riga-info">
           <span><strong>{{ ultima.avviata_il|data_relativa }}</strong></span>
           <span>avviata da: {{ AVVIATA_DA.get(ultima.avviata_da, ultima.avviata_da) }}</span>
+          {% if riepilogo.solo %}<span>solo {{ riepilogo.solo|map("fonte")|join(", ") }}</span>{% endif %}
           <span>durata {{ riepilogo.durata_s|durata }}</span>
           {{ stato_esecuzione(ultima) }}
         </div>
@@ -50,13 +51,18 @@
 
       <section class="blocco" aria-labelledby="t-avvisi">
         <h2 id="t-avvisi">Avvisi</h2>
-        {% if avviso_login or avviso_versione or proposte or siti_in_errore or argomenti_nuovi %}
+        {% if avviso_login or avviso_versione or avvisi_limiti or proposte or siti_in_errore or argomenti_nuovi %}
         <ul class="avvisi scorre">
           {% if avviso_login %}
           <li><div class="fisso">
             <span class="segnale avvertimento">{{ icona("avvertimento") }}</span>
             <span><strong>Login di Claude Code</strong><br><span class="descrizione">{{ avviso_login }}</span></span></div></li>
           {% endif %}
+          {% for avviso in avvisi_limiti %}
+          <li><div class="fisso">
+            <span class="segnale avvertimento">{{ icona("avvertimento") }}</span>
+            <span><strong>Richieste limitate</strong><br><span class="descrizione">{{ avviso }}</span></span></div></li>
+          {% endfor %}
           {% if avviso_versione %}
           <li><div class="fisso">
             <span class="segnale novita"></span>
@@ -65,7 +71,7 @@
           {% for p in proposte %}
           <li><a href="#" hx-get="/impostazioni/interessi" hx-target="#impostazioni">
             <span class="segnale novita"></span>
-            <span><strong>{{ "Proposta di raffinamento" if p.interesse else "Proposta di un nuovo interesse" }}</strong><br><span class="descrizione">{{ p.interesse.nome if p.interesse else p.nome }} · da {{ p.notizie }} notizie con il cuore</span></span></a></li>
+            <span><strong>Proposta di un nuovo interesse</strong><br><span class="descrizione">{{ p.nome }} · da {{ p.notizie }} notizie con il cuore</span></span></a></li>
           {% endfor %}
           {% for sito in siti_in_errore %}
           <li><a href="#" hx-get="/impostazioni/siti" hx-target="#impostazioni">

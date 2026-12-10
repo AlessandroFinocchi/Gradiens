@@ -4,7 +4,7 @@ import re
 from datetime import UTC, datetime
 from html import escape
 
-from gradiens.dashboard.comune import AVVIATA_DA, FONTI, cambio_versione, durata, token_brevi
+from gradiens.dashboard.comune import AVVIATA_DA, FONTI, avvisi_limiti, cambio_versione, durata, token_brevi
 from gradiens.dati.esecuzioni import STATI_BUONI
 from gradiens.dati.modelli import Esecuzione, Notizia
 from gradiens.dati.notizie import nome_fonte
@@ -54,13 +54,17 @@ def fine_esecuzione(
 ) -> tuple[str, list[Notizia]]:
     """TG-03, TG-04, ESE-13: testo del messaggio e notizie numerate, nell'ordine dei bottoni ❤️. `dashboard` è
     l'indirizzo da fuori casa, solo con l'accesso attivo (ADR 0013)."""
+    solo = r.get("solo")
     righe = [
         f"<b>Esecuzione {escape(e.stato)}</b> · {_quando(e)} · avviata da: {AVVIATA_DA.get(e.avviata_da, e.avviata_da)}"
+        + (f" · solo {', '.join(FONTI[f][1] for f in solo if f in FONTI)}" if solo else "")
     ]
     if e.motivo:
         righe.append(f"Motivo: {escape(e.motivo)}")
     numerate: list[Notizia] = []
     for gruppo, elenco in gruppi.items():
+        if solo and gruppo not in solo:  # un'esecuzione solo di YouTube non dice "nessuna notizia nuova" per gli altri
+            continue
         righe.append(f"\n{ICONE[gruppo]} <b>{FONTI[gruppo][1]}</b>")
         if not elenco:
             righe.append("nessuna notizia nuova")
@@ -82,6 +86,7 @@ def fine_esecuzione(
         righe += [f"• {escape(st['fonte'])}: {escape(st['stato'])}" for st in problemi[:MAX_PROBLEMI]]
         if len(problemi) > MAX_PROBLEMI:
             righe.append(f"… e altre {len(problemi) - MAX_PROBLEMI}: le trovi nel resoconto, nella dashboard.")
+    righe += [f"\n⚠️ {escape(avviso)}" for avviso in avvisi_limiti(r)]
     if versione := cambio_versione(r):
         righe.append(f"\nℹ️ {escape(versione)}")
     if avviso:  # es. il login di Claude Code che scade: lo si legge ogni giorno, senza aprire la dashboard

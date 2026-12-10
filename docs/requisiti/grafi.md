@@ -17,8 +17,7 @@ grafo si assegnano frecce in ingresso e in uscita. La disposizione dei nodi si f
 ## Decisioni
 
 1. **Conservazione** (25 nov): una notizia che sta in almeno un grafo non viene cancellata dopo 7 giorni,
-   anche senza cuore. Il grafo non mette il cuore e non entra nel raffinamento degli interessi. Uscita
-   dall'ultimo grafo, la notizia torna alla regola dei 7 giorni (`ESE-09`).
+   anche senza cuore. Il grafo non mette il cuore. Uscita dall'ultimo grafo, la notizia torna alla regola dei 7 giorni (`ESE-09`).
 2. **Sezioni e visualizzazione** (25 nov): ci sono due visualizzazioni, e ogni grafo sceglie la sua
    (si può cambiare in qualsiasi momento):
    - **a riquadri**: la radice è il riquadro esterno con il titolo del grafo, le sezioni sono riquadri che

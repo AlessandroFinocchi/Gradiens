@@ -13,6 +13,7 @@
         <h1>Esecuzione {{ e.avviata_il|data_relativa }}</h1>
         <div class="riga-info" style="margin-top: 4px">
           <span>avviata da: {{ AVVIATA_DA.get(e.avviata_da, e.avviata_da) }}</span>
+          {% if r.solo %}<span>solo {{ r.solo|map("fonte")|join(", ") }}</span>{% endif %}
           <span>durata {{ r.durata_s|durata }}</span>
           {{ stato_esecuzione(e) }}
         </div>
@@ -41,6 +42,9 @@
           </tbody>
         </table>
       </div>
+      {% for avviso in avvisi_limiti %}
+      <div class="errore-riquadro">{{ icona("avvertimento") }}<div><strong>{{ avviso }}</strong></div></div>
+      {% endfor %}
       {% set oltre = r.fonti.get("arxiv", {}).get("oltre_tetto", 0) %}
       {% if oltre %}
       <div class="errore-riquadro" style="background: var(--accento-tenue)"><span class="segnale novita" style="margin-top: 7px"></span>

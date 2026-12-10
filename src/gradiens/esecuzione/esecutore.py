@@ -22,14 +22,14 @@ from sqlalchemy.orm import Session, sessionmaker
 from gradiens.dati import argomenti, esecuzioni, impostazioni, interessi, notizie, proposte
 from gradiens.dati import siti as dati_siti
 from gradiens.dati.esecuzioni import NESSUNA_RETE, SPENTO
-from gradiens.dati.modelli import FONTE_DI_TIPO, Notizia, Pertinenza
+from gradiens.dati.modelli import FONTE_DI_TIPO, Notizia, NotiziaDaRiprovare, Pertinenza
 from gradiens.esecuzione import prompt
 from gradiens.esecuzione.chiamata import chiedi
 from gradiens.esecuzione.metriche import Avanzamento, Metriche
 from gradiens.esecuzione.parallelo import foglie, in_parallelo
 from gradiens.esecuzione.prefiltro import applica_tetto, prefiltra
 from gradiens.esecuzione.raccolta import raccogli
-from gradiens.fonti import Candidata, ContenutoAssente, NonAncoraDisponibile, arxiv, siti, youtube
+from gradiens.fonti import Candidata, ContenutoAssente, FonteBloccata, NonAncoraDisponibile, arxiv, siti, youtube
 from gradiens.llm import crea_provider, nome_provider
 from gradiens.llm.base import ErroreBloccante, ErroreLLM, Provider, QuotaEsaurita
 
@@ -73,14 +73,15 @@ class Esecutore:
         self._compito: asyncio.Task | None = None
         self.al_termine: Callable[[int], Awaitable[None]] | None = None  # es. messaggio Telegram (TG-03)
 
-    def avvia(self, avviata_da: str) -> int:
+    def avvia(self, avviata_da: str, solo: list[str] | None = None) -> int:
         """Crea l'esecuzione e la fa partire in sottofondo. Nessun `await` prima del controllo:
-        nel ciclo asyncio controllo e prenotazione sono quindi atomici."""
+        nel ciclo asyncio controllo e prenotazione sono quindi atomici. `solo`: le fonti da raccogliere ("siti",
+        "youtube", "arxiv"), per esempio per ripetere solo YouTube dopo un blocco; None: tutte."""
         if self.avanzamento is not None:
             raise GiaInCorso("Esecuzione già in corso.")
         with self._sessioni() as s:
             id = esecuzioni.inizia(s, avviata_da).id
-        self.avanzamento = Avanzamento(esecuzione_id=id)
+        self.avanzamento = Avanzamento(esecuzione_id=id, solo=list(solo) if solo else None)
         self._compito = asyncio.create_task(self._esegui(id))
         return id
 
@@ -128,6 +129,8 @@ class Esecutore:
                 "fonti": {nome: asdict(c) for nome, c in metriche.fonti.items()},
                 "token": metriche.token,
             }
+            if self.avanzamento.solo:
+                dati["solo"] = self.avanzamento.solo
             if metriche.versione_llm:
                 dati["versione_llm"] = metriche.versione_llm
             registrata = await self._termina(id, stato, dati, motivo)
@@ -185,7 +188,14 @@ class Esecutore:
 
         async with httpx.AsyncClient(follow_redirects=True) as client:
             # Raccolta (ESE-03): solo la finestra, senza le notizie già viste (ESE-07) né i doppioni.
-            trovate = await raccogli(client, s, self._fonti, dal, imp.finestra_giorni, m, coperture)
+            solo = self.avanzamento.solo
+            trovate = await raccogli(client, s, self._fonti, dal, imp.finestra_giorni, m, coperture, solo)
+            # Le notizie rimandate da un blocco della fonte, anche se nel frattempo sono uscite dal feed.
+            trovate = [
+                Candidata(r.tipo, r.url, r.fonte, r.titolo, r.sommario, "", r.pubblicata_il)
+                for r in notizie.da_riprovare(s, dal)
+                if not solo or FONTE_DI_TIPO[r.tipo] in solo
+            ] + trovate
             viste = notizie.gia_viste(s, [c.url for c in trovate])
             nuove = list({c.url: c for c in trovate if c.url not in viste}.values())
             for c in nuove:
@@ -245,6 +255,24 @@ class Esecutore:
                     return
                 except NonAncoraDisponibile:  # YT-04: si riprende alla prossima esecuzione
                     return
+                except FonteBloccata as blocco:  # non è un errore della notizia: si riprova alle prossime esecuzioni
+                    conta = m.di(c.tipo)
+                    if not conta.bloccate:
+                        log.warning("%s: le notizie rimaste si riprovano alla prossima esecuzione", blocco)
+                    conta.bloccate += 1
+                    notizie.rimanda(
+                        s,
+                        NotiziaDaRiprovare(
+                            url=c.url,
+                            tipo=c.tipo,
+                            fonte=c.fonte,
+                            titolo=c.titolo,
+                            sommario=c.sommario,
+                            pubblicata_il=c.pubblicata_il,
+                        ),
+                    )
+                    s.commit()
+                    return
                 except Exception as errore:  # rete o LLM: non si segna come vista, si riprova la volta dopo
                     log.warning("Elaborazione fallita per %s: %s", c.url, errore)
                     m.di(c.tipo).errori += 1
@@ -256,7 +284,7 @@ class Esecutore:
 
             await in_parallelo(elabora(c) for c in passate)
             await self._argomenti(s, elaborazione, imp.modello_elaborazione, m)
-            await self._proposte(s, elaborazione, imp.modello_elaborazione, imp.soglia, m)
+            await self._proposte(s, elaborazione, imp.modello_elaborazione, m)
 
     async def _prova_se_cambiato(
         self, s: Session, m: Metriche, provider: Provider, modello: str, versione: str, sistema: str
@@ -302,11 +330,11 @@ class Esecutore:
         blocchi = [mostrate[i : i + BLOCCO_ARGOMENTI] for i in range(0, len(mostrate), BLOCCO_ARGOMENTI)]
         self._fase("argomenti", len(blocchi))
         for blocco in blocchi:
-            esistenti = argomenti.per_prompt(s)
+            temi, esistenti = argomenti.per_prompt(s)
             try:
                 risposta = await chiedi(
                     elaborazione,
-                    sistema=prompt.sistema_argomenti(esistenti),
+                    sistema=prompt.sistema_argomenti(esistenti, temi),
                     messaggio=prompt.messaggio_argomenti(blocco),
                     schema=prompt.SCHEMA_ARGOMENTI,
                     modello=modello,
@@ -317,8 +345,8 @@ class Esecutore:
                 log.warning("Passo degli argomenti non riuscito: %s", errore)
                 return
             m.conta_token("elaborazione", risposta)
-            # Un "nuovo" con il nome di un argomento esistente non deve creare un doppione.
-            validi, nuovi = {a.id for a in esistenti}, {a.nome.casefold(): a for a in esistenti}
+            # Un "nuovo" con il nome di un argomento esistente o di un tema non deve creare un doppione.
+            validi, nuovi = {a.id for a in esistenti + temi}, {a.nome.casefold(): a for a in esistenti + temi}
             for voce in risposta.dati.get("assegnazioni", []):  # dato esterno: si controlla tutto
                 i = voce.get("notizia") if isinstance(voce, dict) else None
                 if not isinstance(i, int) or not 0 <= i < len(blocco):
@@ -332,45 +360,31 @@ class Esecutore:
             s.commit()
             self.avanzamento.fatti += 1
 
-    async def _proposte(self, s: Session, elaborazione: Provider, modello: str, soglia: int, m: Metriche) -> None:
-        """INT-04, INT-06: proposte dai cuori nuovi. Se Claude non risponde si riprova alla prossima esecuzione."""
-        compiti = [
-            (
-                prompt.sistema_raffinamento(i),
-                prompt.messaggio_proposta(notizie_[: proposte.MASSIMO_NOTIZIE]),
-                prompt.SCHEMA_RAFFINAMENTO,
-                lambda dati, i=i, n=len(notizie_): proposte.registra_raffinamento(  # noqa: B008 (valori fissati alla creazione della lambda)
-                    s, i, str(dati.get("raffinamento", "")), n
-                ),
+    async def _proposte(self, s: Session, elaborazione: Provider, modello: str, m: Metriche) -> None:
+        """INT-06: proposta di un interesse nuovo dai cuori nuovi. Se Claude non risponde si riprova alla prossima
+        esecuzione."""
+        cuori = proposte.per_interesse_nuovo(s)
+        self._fase("proposte", 1 if cuori else 0)
+        if not cuori:
+            return
+        try:
+            risposta = await chiedi(
+                elaborazione,
+                sistema=prompt.sistema_nuovo_interesse(interessi.elenca(s)),
+                schema=prompt.SCHEMA_NUOVO_INTERESSE,
+                modello=modello,
+                messaggio=prompt.messaggio_nuovo_interesse(cuori[: proposte.MASSIMO_NOTIZIE]),
             )
-            for i, notizie_ in proposte.da_raffinare(s, soglia)
-        ]
-        if cuori := proposte.per_interesse_nuovo(s):
-            compiti.append(
-                (
-                    prompt.sistema_nuovo_interesse(interessi.elenca(s)),
-                    prompt.messaggio_nuovo_interesse(cuori[: proposte.MASSIMO_NOTIZIE]),
-                    prompt.SCHEMA_NUOVO_INTERESSE,
-                    lambda dati, n=len(cuori): proposte.registra_interesse(  # noqa: B008 (valore fissato alla creazione della lambda)
-                        s, str(dati.get("nome", "")), str(dati.get("descrizione", "")), n
-                    ),
-                )
-            )
-        self._fase("proposte", len(compiti))
-        for sistema, messaggio, schema, registra in compiti:
-            try:
-                risposta = await chiedi(
-                    elaborazione, sistema=sistema, schema=schema, modello=modello, messaggio=messaggio
-                )
-                registra(risposta.dati)
-            except ErroreBloccante:
-                raise
-            except Exception as errore:  # una proposta mancata non fa fallire l'esecuzione
-                s.rollback()
-                log.warning("Proposta non generata: %s", errore)
-                continue
-            m.conta_token("elaborazione", risposta)
-            self.avanzamento.fatti += 1
+            dati = risposta.dati
+            proposte.registra_interesse(s, str(dati.get("nome", "")), str(dati.get("descrizione", "")), len(cuori))
+        except ErroreBloccante:
+            raise
+        except Exception as errore:  # una proposta mancata non fa fallire l'esecuzione
+            s.rollback()
+            log.warning("Proposta non generata: %s", errore)
+            return
+        m.conta_token("elaborazione", risposta)
+        self.avanzamento.fatti += 1
 
     async def _completa(self, client: httpx.AsyncClient, c: Candidata) -> Candidata:
         fonte = self._fonti.get(FONTE_DI_TIPO[c.tipo])

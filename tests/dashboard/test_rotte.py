@@ -5,7 +5,7 @@ import pytest
 from gradiens.app import avvio_sistema
 from gradiens.dati import argomenti, esecuzioni, impostazioni, interessi, proposte
 from gradiens.dati import siti as dati_siti
-from gradiens.dati.modelli import Notizia, Pertinenza
+from gradiens.dati.modelli import Argomento, Notizia, Pertinenza
 from gradiens.dati.notizie import adesso
 from gradiens.esecuzione.metriche import Avanzamento
 
@@ -130,7 +130,7 @@ def test_notizia_specifica_e_cuore(dati):
 def test_impostazioni_interessi(dati):
     finestra = dati.post("/impostazioni/interessi", data={"nome": "LLM", "descrizione": "modelli"}, headers=HTMX).text
     assert 'value="LLM"' in finestra
-    # Ogni interesse è compresso (solo il nome); descrizione e raffinamento si aprono dalla testa.
+    # Ogni interesse è compresso (solo il nome); la descrizione si apre dalla testa.
     assert finestra.count('<details class="interesse">') == 3 and "<summary" in finestra
     doppione = dati.post("/impostazioni/interessi", data={"nome": "LLM", "descrizione": "x"}, headers=HTMX).text
     assert "Esiste già un interesse" in doppione
@@ -138,11 +138,11 @@ def test_impostazioni_interessi(dati):
         id = next(i.id for i in interessi.elenca(s) if i.nome == "LLM")
     dati.post(
         f"/impostazioni/interessi/{id}",
-        data={"nome": "LLM e agenti", "descrizione": "modelli", "raffinamento": "soprattutto agenti"},
+        data={"nome": "LLM e agenti", "descrizione": "agenti"},
         headers=HTMX,
     )
     with dati.app.state.sessioni() as s:
-        assert [i.raffinamento for i in interessi.elenca(s) if i.nome == "LLM e agenti"] == ["soprattutto agenti"]
+        assert [i.descrizione for i in interessi.elenca(s) if i.nome == "LLM e agenti"] == ["agenti"]
     assert dati.post("/impostazioni/interessi/9999/elimina", headers=HTMX).status_code == 404
 
 
@@ -306,6 +306,15 @@ def test_resoconto_di_un_esecuzione_registrata_prima_della_fetta_4b(client):
     assert resoconto.status_code == 200 and "—" in resoconto.text and "non raggiungibile: x" in resoconto.text
 
 
+def test_youtube_che_limita_le_richieste_in_home_e_nel_resoconto(client):
+    with client.app.state.sessioni() as s:
+        e = esecuzioni.inizia(s, "cli")
+        esecuzioni.termina(s, e.id, "completata", {"fonti": {"youtube": {"esaminate": 2, "bloccate": 1}}})
+    avviso = "YouTube ha limitato le richieste: 1 notizia si riprova alla prossima esecuzione."
+    assert avviso in client.get("/").text
+    assert avviso in client.get(f"/esecuzioni/{e.id}").text
+
+
 def test_timeline_argomento_e_azioni(dati):
     with dati.app.state.sessioni() as s:
         a = argomenti.crea(s, "Attacco <b>ASL</b>")
@@ -319,6 +328,9 @@ def test_timeline_argomento_e_azioni(dati):
     assert "Attacco &lt;b&gt;ASL&lt;/b&gt;" in timeline
     assert f'href="/argomenti/{id_b}"' not in timeline  # 1 sola notizia: niente riga, ma resta destinazione dell'unione
     assert "2 notizie" in timeline and "1 in archivio" in timeline
+    assert f'href="/argomenti/{id_a}"' in dati.get("/timeline?cuore=si").text  # una notizia con il cuore
+    senza = dati.get("/timeline?cuore=no").text
+    assert f'href="/argomenti/{id_a}"' not in senza and "Nessun argomento con questo filtro" in senza
     pagina = dati.get(f"/argomenti/{id_a}").text
     assert pagina.index("Paper &lt;script") < pagina.index("Paper vecchio")  # dalla più recente
     assert f'href="/argomenti/{id_a}"' in dati.get("/notizie/arxiv").text  # argomento sulla notizia (UI-04)
@@ -336,6 +348,29 @@ def test_timeline_argomento_e_azioni(dati):
     assert "3 notizie" in dati.get(f"/argomenti/{id_a}").text
     elimina = dati.post(f"/argomenti/{id_a}/elimina", headers={**HTMX, "HX-Current-URL": "http://127.0.0.1/timeline"})
     assert elimina.headers["HX-Refresh"] == "true" and "Ancora nessun argomento" in dati.get("/timeline").text
+
+
+def test_temi_nella_timeline(dati):
+    """UI-09, ESE-08b: Nuovo tema, sezione in cima anche vuoto, interruttore, descrizione, smarcare un tema vuoto."""
+    assert "Nessun tema." in dati.get("/timeline").text
+    assert dati.post("/temi", data={"nome": " "}, headers=HTMX).status_code == 422
+    nuovo = dati.post("/temi", data={"nome": "GTA 6", "descrizione": "Uscita e patch."}, headers=HTMX)
+    assert nuovo.status_code == 204 and nuovo.headers["HX-Refresh"] == "true"
+    with dati.app.state.sessioni() as s:
+        id_tema = s.query(Argomento).filter_by(nome="GTA 6").one().id
+    timeline = dati.get("/timeline").text
+    assert timeline.index("GTA 6") < timeline.index("Argomenti") and "Uscita e patch." in timeline
+    assert "ancora nessuna notizia" in timeline
+    pagina = dati.get(f"/argomenti/{id_tema}").text  # un tema si apre anche vuoto
+    assert 'class="stato etichetta-tema"' in pagina and "Salva la descrizione" in pagina
+    assert f'hx-post="/argomenti/{id_tema}/cuore"' not in pagina  # vuoto: niente cuore
+    dati.post(f"/argomenti/{id_tema}/descrizione", data={"descrizione": "  "}, headers=HTMX)
+    with dati.app.state.sessioni() as s:
+        assert s.get(Argomento, id_tema).descrizione is None
+    smarcato = dati.post(f"/argomenti/{id_tema}/tema", headers=HTMX)  # casella spenta: nessun valore
+    assert smarcato.headers["HX-Redirect"] == "/timeline"  # vuoto e non più tema: cancellato (ESE-10)
+    assert dati.get(f"/argomenti/{id_tema}").status_code == 404
+    assert dati.post("/argomenti/9999/tema", data={"tema": "true"}, headers=HTMX).status_code == 404
 
 
 def test_cuore_a_tutto_l_argomento(dati):
@@ -400,35 +435,64 @@ def test_riassunto_dell_evoluzione_su_richiesta(dati, monkeypatch):
     assert dati.post("/argomenti/9999/evoluzione", headers=HTMX).status_code == 404
 
 
-def test_proposta_di_raffinamento_nelle_impostazioni(dati):
+def test_proposta_di_nuovo_interesse_nelle_impostazioni(dati):
     with dati.app.state.sessioni() as s:
-        sic = next(i for i in interessi.elenca(s) if i.nome == "Sicurezza")
-        sic.raffinamento = "Ransomware."
-        s.commit()
-        proposte.registra_raffinamento(s, sic, "Ransomware <b>nella</b> sanità.", 4)
+        proposte.registra_interesse(s, "Nuoto", "Allenamento in piscina.", 4)
         id = proposte.pendenti(s)[0].id
     finestra = dati.get("/impostazioni/interessi", headers=HTMX).text
-    assert "Proposta di raffinamento, da 4 notizie con il cuore" in finestra
-    assert "<mark>&lt;b&gt;nella&lt;/b&gt; sanità.</mark>" in finestra  # parole nuove evidenziate, testo escapato
-    assert 'title="Sicurezza: proposta di raffinamento"' in finestra  # segnale sulla sezione
-    assert "Proposta di raffinamento" in dati.get("/").text  # avviso nella Home
+    assert "Proposta di nuovo interesse, da 4 notizie con il cuore" in finestra
+    assert 'title="Proposta di un nuovo interesse: Nuoto"' in finestra  # segnale sulla sezione
+    assert "Proposta di un nuovo interesse" in dati.get("/").text  # avviso nella Home
     approvata = dati.post(f"/impostazioni/proposte/{id}/approva", headers=HTMX).text
-    assert "Proposta di raffinamento, da" not in approvata
+    assert "Proposta di nuovo interesse" not in approvata
     with dati.app.state.sessioni() as s:
-        assert (
-            next(i for i in interessi.elenca(s) if i.nome == "Sicurezza").raffinamento
-            == "Ransomware <b>nella</b> sanità."
-        )
+        assert "Corsa" in [i.nome for i in interessi.elenca(s)]
 
 
 def test_avanzamento_dell_esecuzione(dati):
     dati.app.state.esecutore.avanzamento = Avanzamento(esecuzione_id=1, fase="valutazione", fatti=3, totale=8)
-    in_corso = dati.post("/esecuzione", headers=HTMX)  # già in corso: mostra l'avanzamento (ESE-02)
-    assert "valutazione 3 di 8" in in_corso.text and 'hx-trigger="every 2s"' in in_corso.text
+    in_corso = dati.post("/esecuzione", data={"fonte": ["siti", "youtube", "arxiv"]}, headers=HTMX)
+    assert "valutazione 3 di 8" in in_corso.text and 'hx-trigger="every 2s"' in in_corso.text  # già in corso (ESE-02)
     dati.app.state.esecutore.avanzamento = None
-    finita = dati.get("/esecuzione/avanzamento")
+    finita = dati.get("/esecuzione/avanzamento?in_corso=1")
     assert "esecuzione-finita" in finita.headers["HX-Trigger"]
     assert "Avvia esecuzione" in finita.text
+
+
+def test_le_pagine_aperte_vedono_partire_l_esecuzione_programmata(dati):
+    """Senza esecuzione il bottone chiede ogni 10 secondi: risposta vuota finché non ne parte una, poi l'avanzamento
+    e lo stato nel sottotitolo, uguale in tutte le pagine."""
+    assert 'hx-trigger="every 10s"' in dati.get("/notizie/youtube").text
+    assert dati.get("/esecuzione/avanzamento?sezione=youtube").status_code == 204
+    dati.app.state.esecutore.avanzamento = Avanzamento(esecuzione_id=1, solo=["youtube"], fase="raccolta")
+    partita = dati.get("/esecuzione/avanzamento?sezione=youtube")
+    assert "esecuzione-iniziata" in partita.headers["HX-Trigger"]
+    assert 'id="esecuzione-testata" hx-swap-oob="true"> · esecuzione in corso (YouTube)' in partita.text
+    for pagina in ("/", "/notizie/siti"):
+        testo = dati.get(pagina).text
+        assert '<span id="esecuzione-testata"> · esecuzione in corso (YouTube)</span>' in testo
+        assert testo.count('id="esecuzione-testata"') == 1  # nella pagina intera solo nel sottotitolo
+
+
+@pytest.mark.parametrize(
+    "indirizzo, dati_form, solo",
+    [
+        ("/esecuzione", {"fonte": ["siti", "youtube", "arxiv"]}, None),  # Home, tutte le fonti
+        ("/esecuzione", {"fonte": ["arxiv", "youtube"]}, ["youtube", "arxiv"]),  # Home, fonti scelte
+        ("/esecuzione?sezione=youtube", {}, ["youtube"]),  # pagina Notizie di YouTube
+    ],
+)
+def test_esecuzione_solo_delle_fonti_scelte(dati, monkeypatch, indirizzo, dati_form, solo):
+    avviate = []
+    monkeypatch.setattr(dati.app.state.esecutore, "avvia", lambda da, fonti=None: avviate.append((da, fonti)))
+    dati.post(indirizzo, data=dati_form, headers=HTMX)
+    assert avviate == [("dashboard", solo)]
+
+
+def test_esecuzione_senza_fonti_scelte(dati, monkeypatch):
+    monkeypatch.setattr(dati.app.state.esecutore, "avvia", lambda *_: pytest.fail("non deve partire"))
+    assert "Scegli almeno una fonte." in dati.post("/esecuzione", headers=HTMX).text
+    assert dati.post("/esecuzione?sezione=altro", headers=HTMX).status_code == 404
 
 
 def test_impostazioni_canali_youtube(dati, monkeypatch):

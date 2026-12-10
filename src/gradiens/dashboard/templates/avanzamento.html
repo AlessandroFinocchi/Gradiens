@@ -1,16 +1,35 @@
 {% from "icone.html" import icona with context %}
-{# Bottone "Avvia esecuzione" o, se un'esecuzione è in corso, il suo avanzamento aggiornato ogni 2 secondi. #}
+{% from "stato_esecuzione.html" import esecuzione_in_testata %}
+{# Bottone "Avvia esecuzione" o, se un'esecuzione è in corso, il suo avanzamento aggiornato ogni 2 secondi. Senza
+   esecuzione si controlla ogni 10 secondi, così anche quella programmata compare nelle pagine già aperte (la risposta
+   è vuota finché non ne parte una). `sezione`: nelle pagine Notizie il bottone raccoglie solo le fonti di quella
+   pagina; nella Home le fonti si scelgono. Le risposte htmx (`risposta`) aggiornano anche lo stato nel sottotitolo. #}
+{% set dove = "?sezione=" ~ sezione if sezione else "" %}
 {% if avanzamento %}
 <div id="avanzamento" class="avanzamento-esecuzione" role="status"
-     hx-get="/esecuzione/avanzamento" hx-trigger="every 2s" hx-swap="outerHTML">
+     hx-get="/esecuzione/avanzamento{{ dove ~ ('&' if dove else '?') }}in_corso=1" hx-trigger="every 2s" hx-swap="outerHTML">
   <span class="rotella"></span>
-  <span>Esecuzione in corso: {{ avanzamento.fase }}{% if avanzamento.totale %} {{ avanzamento.fatti }} di {{ avanzamento.totale }}{% endif %}</span>
+  <span>Esecuzione in corso{% if avanzamento.solo %} ({{ avanzamento.solo|map("fonte")|join(", ") }}){% endif %}: {{ avanzamento.fase }}{% if avanzamento.totale %} {{ avanzamento.fatti }} di {{ avanzamento.totale }}{% endif %}</span>
 </div>
 {% else %}
-<div id="avanzamento" class="avanzamento-esecuzione" role="status">
-  {% if mostra_esito and ultima %}
+<div id="avanzamento" class="avanzamento-esecuzione" role="status"
+     hx-get="/esecuzione/avanzamento{{ dove }}" hx-trigger="every 10s" hx-swap="outerHTML">
+  {% if errore %}
+  <span>{{ errore }}</span>
+  {% elif mostra_esito and ultima %}
   <span>Esecuzione {{ ultima.stato | replace("_", " ") }}{% if ultima.motivo %}: {{ ultima.motivo }}{% endif %}</span>
   {% endif %}
-  <button type="button" class="bottone" hx-post="/esecuzione" hx-target="#avanzamento" hx-swap="outerHTML">{{ icona("avvia") }}Avvia esecuzione</button>
+  <form class="avvia-esecuzione" hx-post="/esecuzione{{ dove }}" hx-target="#avanzamento" hx-swap="outerHTML">
+    {% if not sezione %}
+    {# Solo l'icona: il nome della fonte è nel suggerimento e per i lettori di schermo. #}
+    <div class="scelta-fonti" role="group" aria-label="Fonti da raccogliere">
+      {% for nome, (simbolo, etichetta) in FONTI.items() %}
+      <label title="{{ etichetta }}"><input class="nascosto" type="checkbox" name="fonte" value="{{ nome }}" aria-label="{{ etichetta }}" checked>{{ icona(simbolo) }}</label>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <button type="submit" class="bottone">{{ icona("avvia") }}Avvia esecuzione{% if sezione %} {{ FONTI[sezione][1] }}{% endif %}</button>
+  </form>
 </div>
 {% endif %}
+{% if risposta %}{{ esecuzione_in_testata(avanzamento, ultima, con_ultima=true if sezione else false, oob=true) }}{% endif %}

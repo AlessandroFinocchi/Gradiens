@@ -38,13 +38,8 @@ def segnali(s: Session, problema_telegram: str | None = None, problema_avvio: st
     # Dati obbligatori (UI-11).
     if not interessi.elenca(s):
         segnala("interessi", "avvertimento", "Serve almeno un interesse", "aggiungi")
-    for p in proposte.pendenti(s):  # INT-04, INT-06
-        if p.interesse is not None:
-            segnala(
-                "interessi", "novita", f"{p.interesse.nome}: proposta di raffinamento", f"proposta-{p.interesse_id}"
-            )
-        else:
-            segnala("interessi", "novita", f"Proposta di un nuovo interesse: {p.nome}", "proposta-nuovo")
+    for p in proposte.pendenti(s):  # INT-06
+        segnala("interessi", "novita", f"Proposta di un nuovo interesse: {p.nome}", "proposta-nuovo")
     canali, elenco_siti = impostazioni.canali_youtube(s), dati_siti.elenca(s)
     if not (
         canali or elenco_siti or impostazioni.categorie_arxiv(s)

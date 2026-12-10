@@ -182,7 +182,7 @@ def test_la_migrazione_dei_siti_non_perde_dati_e_si_ripete_senza_errori(tmp_path
             sql("INSERT INTO pertinenze VALUES (?, 1, 80), (?, 2, 10)", (n, n))
             sql("INSERT INTO notizie_viste VALUES (?, '2026-11-10')", (f"https://sito-0.it/{n}",))
         sql("INSERT INTO notizie_viste VALUES ('https://sito-1.it/scartata', '2026-11-10')")
-        sql("INSERT INTO proposte (interesse_id, testo, notizie, creata_il) VALUES (1, 'ransomware', 3, '2026-11-10')")
+        sql("INSERT INTO proposte (testo, nome, notizie, creata_il) VALUES ('gare', 'Corsa', 3, '2026-11-10')")
         sql("INSERT INTO canali_youtube VALUES ('UCaaaaaaaaaaaaaaaaaaaaaa', 'Lab')")
         sql("INSERT INTO categorie_arxiv VALUES ('cs.CR', 'Crittografia e Sicurezza')")
 

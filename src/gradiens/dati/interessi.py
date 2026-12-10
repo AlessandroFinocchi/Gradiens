@@ -37,11 +37,10 @@ def aggiungi(sessione: Session, nome: str, descrizione: str) -> Interesse:
     return interesse
 
 
-def modifica(sessione: Session, id: int, nome: str, descrizione: str, raffinamento: str) -> None:
+def modifica(sessione: Session, id: int, nome: str, descrizione: str) -> None:
     nome, descrizione = _pulisci(nome, descrizione)
     interesse = sessione.get_one(Interesse, id)
     interesse.nome, interesse.descrizione = nome, descrizione
-    interesse.raffinamento = raffinamento.strip() or None  # INT-05: si può azzerare
     _salva(sessione, nome)
 
 

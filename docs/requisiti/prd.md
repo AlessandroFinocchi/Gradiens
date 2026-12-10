@@ -22,16 +22,13 @@ Gradiens è un'applicazione personale, con un solo utente. Raccoglie contenuti d
 
 ## 3. Interessi
 
-- `INT-01` Un **interesse** ha un nome, usato nei filtri, una descrizione scritta dall'utente e un **raffinamento** facoltativo. Il filtro LLM usa insieme la descrizione e il raffinamento.
+- `INT-01` Un **interesse** ha un nome, usato nei filtri, e una descrizione scritta dall'utente, che il filtro LLM usa per valutare le notizie.
 - `INT-02` Dalle Impostazioni l'utente aggiunge, modifica, rinomina ed elimina gli interessi. Deve sempre esistere almeno un interesse.
 - `INT-03` Il filtro funziona qualunque sia la lingua della notizia e qualunque sia la lingua in cui è scritto l'interesse.
-- `INT-04` **Raffinamento**:
-  - Alla fine di un'esecuzione, per ogni interesse che ha almeno 3 nuove notizie con il **cuore** dall'ultima proposta, l'LLM aggrega quelle notizie e genera una **proposta di raffinamento**.
-  - La proposta compare nelle Impostazioni con le modifiche evidenziate. L'utente la approva, la modifica o la scarta.
-  - La descrizione scritta dall'utente non viene mai modificata dall'LLM.
-- `INT-05` L'utente può modificare o azzerare a mano il raffinamento in qualsiasi momento.
+- `INT-04` *Tolto il 10 dic 2026 (decisione 74).* Era il **raffinamento**: un testo aggiuntivo all'interesse, proposto dall'LLM dalle notizie con il cuore e da approvare.
+- `INT-05` *Tolto il 10 dic 2026 (decisione 74).* Era la modifica a mano del raffinamento.
 - `INT-06` Se le notizie con il cuore rivelano un tema che nessun interesse copre, l'LLM propone un nuovo interesse. Dopo almeno 3 cuori nuovi, l'LLM riceve gli interessi e quelle notizie con i loro punteggi e decide se c'è un tema nuovo. Anche questa proposta va approvata dall'utente.
-- `INT-07` Aggiungere un interesse, modificarne la descrizione o il raffinamento (a mano o approvando una proposta) vale solo per le notizie valutate da quel momento in poi. Le notizie già valutate tengono i loro punteggi e non si rivalutano.
+- `INT-07` Aggiungere un interesse (anche approvando una proposta) o modificarne la descrizione vale solo per le notizie valutate da quel momento in poi. Le notizie già valutate tengono i loro punteggi e non si rivalutano.
 - `INT-08` Rinominare un interesse ne cambia solo l'etichetta.
 - `INT-09` Eliminare un interesse cancella i suoi punteggi di **pertinenza**:
   - le notizie che non hanno più nessun punteggio sopra la soglia escono dalle pagine Notizie;
@@ -48,6 +45,7 @@ Gradiens è un'applicazione personale, con un solo utente. Raccoglie contenuti d
 - `YT-05` I video senza trascrizione:
   - non vengono valutati e non diventano notizie;
   - compaiono solo nel resoconto dell'esecuzione, canale per canale, con lo stato "trascrizione assente" (o un altro problema, se è diverso) e il link al video.
+- `YT-06` Se YouTube limita le richieste (blocca l'IP per qualche ora), l'esecuzione smette di chiedergli trascrizioni al primo blocco. I video rimasti non sono errori né si perdono: si riprovano alle esecuzioni successive, anche se nel frattempo sono usciti dal feed del canale, finché restano nella finestra di raccolta. Resoconto, Home, messaggio Telegram e CLI dicono quanti sono (aggiunto il 28 nov).
 
 ### 4.2 arXiv
 
@@ -152,7 +150,7 @@ Gradiens è un'applicazione personale, con un solo utente. Raccoglie contenuti d
 **Avvio**
 
 - `ESE-01` Un'**esecuzione** si avvia in quattro modi:
-  - dal bottone in dashboard;
+  - dal bottone in dashboard. Nella Home si scelgono le sorgenti da raccogliere (Siti web, YouTube, arXiv; all'inizio tutte); nelle pagine Notizie il bottone raccoglie solo la sorgente della pagina, per esempio per ripetere YouTube dopo un blocco (`YT-06`). Resoconto, Home e messaggio Telegram dicono quando un'esecuzione ha raccolto solo alcune sorgenti. Le pagine aperte vedono partire anche l'esecuzione programmata: l'avanzamento e il sottotitolo di Home e pagine Notizie si aggiornano da soli (aggiunto il 30 nov);
   - dalla CLI;
   - dal comando `/aggiorna` del bot Telegram;
   - dalla programmazione giornaliera, il cui orario si configura nelle Impostazioni (predefinito alle 7:00, nell'ora del PC). La programmazione la gestisce l'applicazione stessa mentre è in funzione, e si può mettere in pausa (`TG-10`). Se all'orario Gradiens non era in funzione, l'esecuzione si recupera appena parte: se l'orario di oggi è già passato e da allora non è partita nessuna esecuzione, di qualunque tipo, se ne avvia una, una sola anche dopo più giorni di spegnimento. Non conta un'esecuzione fallita per mancanza di rete: l'esecuzione aspetta la rete fino a 15 minuti, e se fallisce lo stesso la giornata si recupera al successivo avvio di Gradiens. Con la programmazione in pausa non si recupera niente. Al ritorno all'ora solare un orario tra le 2:00 e le 2:59 si ripete, ma l'esecuzione parte una volta sola.
@@ -173,11 +171,12 @@ Gradiens è un'applicazione personale, con un solo utente. Raccoglie contenuti d
 **Argomenti**
 
 - `ESE-08` Dopo la valutazione, in un passo unico, l'LLM assegna ogni notizia mostrata dall'esecuzione a un argomento esistente, oppure ne crea uno nuovo, oppure non le assegna nessun argomento. Vede insieme tutte le notizie dell'esecuzione, così quelle sullo stesso evento finiscono nello stesso argomento. Una notizia appartiene al massimo a un argomento. Un argomento è un singolo evento e la sua evoluzione, non un tema generale. Vedi [ADR 0008](../adr/0008-argomenti-assegnati-a-fine-esecuzione.md).
+- `ESE-08b` Fanno eccezione i **temi**: argomenti che l'utente crea o marca come tema perché raccolgano tutte le notizie su un soggetto ampio (es. "GTA 6"). L'LLM li vede in un elenco a parte, con il nome e la descrizione facoltativa scritta dall'utente, e vi assegna ogni notizia che riguarda il tema, anche se è un evento preciso: tra un tema e un argomento-evento vince il tema. I temi si mandano sempre all'LLM, senza il limite dei 30 giorni e dei 100 argomenti. L'LLM non crea temi e non li toglie. Vedi [ADR 0015](../adr/0015-temi-scelti-dall-utente.md). *(Aggiunto il 27 novembre 2026.)*
 
 **Cancellazione delle notizie**
 
 - `ESE-09` All'inizio di ogni esecuzione, e comunque almeno una volta al giorno, si cancellano le notizie più vecchie di 7 giorni che non sono in **archivio** né in un **grafo** (`GRA-08`). Il limite resta di 7 giorni qualunque sia la finestra di raccolta, quindi fuori dall'archivio e dai grafi non compaiono mai notizie più vecchie di 7 giorni. Per le notizie con data incerta conta la data di scoperta. *(Aggiornato il 25 novembre 2026.)*
-- `ESE-10` Un argomento che resta senza notizie viene cancellato.
+- `ESE-10` Un argomento che resta senza notizie viene cancellato. Un tema no: resta finché l'utente non lo elimina o non gli toglie il segno di tema (`ESE-08b`). Le notizie di un tema seguono la regola dei 7 giorni come le altre.
 
 **Metriche e interruzione**
 
@@ -204,7 +203,7 @@ Gradiens è un'applicazione personale, con un solo utente. Raccoglie contenuti d
   - un collegamento compatibile con l'API di OpenAI, che copre i modelli locali (Ollama, LM Studio).
 - `LLM-03` Nelle Impostazioni si scelgono provider e modello separatamente per due ruoli:
   - **pre-filtro**;
-  - **elaborazione**, che comprende valutazione completa, riassunto, argomento, proposte di raffinamento e analisi del profilo dei siti.
+  - **elaborazione**, che comprende valutazione completa, riassunto, argomento, proposte di nuovi interessi e analisi del profilo dei siti.
 
   Il default di entrambi i ruoli è Claude Code con un modello economico (Haiku). Per il pre-filtro, che fa più chiamate, si può scegliere un modello locale per risparmiare quota dell'abbonamento.
 - `LLM-04` La configurazione di ChatGPT e di Gemini è fuori dalla prima versione.
@@ -242,9 +241,9 @@ Tutta l'interfaccia è in italiano. L'applicazione si usa interamente dalla dash
 
 - `UI-01` **Sidebar**: mostra sempre le icone di tutte le pagine. Quando ci si passa sopra con il puntatore, o la si raggiunge con la tastiera, si espande e mostra anche i nomi; la pagina si sposta per non finirci sotto (sul telefono la sidebar resta sopra il contenuto). Un clic sul simbolo di Gradiens in alto la fissa espansa, un altro clic la sblocca; la scelta vale per tutte le pagine. Chiusa la finestra delle Impostazioni, la sidebar torna stretta. In alto ci sono, in quest'ordine, la Home, la sezione Notizie con le pagine Siti web, YouTube e arXiv (`UI-04`), poi Timeline, Grafi (`GRA-10`) e Archivio. Il titolo della sezione Notizie si legge a sidebar espansa; stretta, la sezione è separata da due righe (decisione 69). In basso, separate, ci sono Aiuto e, sotto, l'icona a ingranaggio delle Impostazioni. L'ingranaggio mostra un segnale quando almeno una sezione delle Impostazioni ne ha uno (`UI-10`). *(Aggiornato il 25 novembre 2026.)*
 - `UI-02` **Home**, organizzata in quattro blocchi:
-  1. ultima esecuzione, con ora di avvio, durata, metriche, errori, bottone "Avvia esecuzione" e avanzamento se un'esecuzione è in corso; prossima esecuzione programmata, oppure "programmazione in pausa";
+  1. ultima esecuzione, con ora di avvio, durata, metriche, errori, bottone "Avvia esecuzione" (accanto, staccati, tre interruttori con la sola icona scelgono le fonti da raccogliere) e avanzamento se un'esecuzione è in corso; prossima esecuzione programmata, oppure "programmazione in pausa";
   2. "In evidenza", con le 3 notizie a pertinenza più alta per ogni tipo di fonte (siti web, YouTube, arXiv) tra quelle scoperte nelle ultime 24 ore e mostrate nelle pagine Notizie; il titolo di ogni gruppo porta alla sua pagina;
-  3. avvisi: proposte di raffinamento da approvare, siti in stato di errore, argomenti con notizie nuove;
+  3. avvisi: proposte di nuovi interessi da approvare, siti in stato di errore, argomenti con notizie nuove;
   4. storico delle esecuzioni.
 
   Non c'è un digest scritto dall'LLM.
@@ -265,7 +264,7 @@ Tutta l'interfaccia è in italiano. L'applicazione si usa interamente dalla dash
   Il riassunto non compare nell'elenco, per tenerlo compatto: si legge nella pagina della notizia (decisione 70).
 
   Da qui si avvia un'esecuzione con un bottone. Cliccando una notizia si apre la pagina della notizia specifica (`UI-13`). La pagina della notizia torna alla pagina della sua sorgente.
-- `UI-05` Il **cuore** mette una notizia in archivio e contribuisce al raffinamento degli interessi. Se si toglie il cuore, la notizia torna alla regola dei 7 giorni.
+- `UI-05` Il **cuore** mette una notizia in archivio e conta per la proposta di nuovi interessi (`INT-06`). Se si toglie il cuore, la notizia torna alla regola dei 7 giorni.
 - `UI-06` **Filtri** delle pagine Notizie:
   - tipo: solo nella pagina YouTube, video YT e short YT (nell'Archivio tutti e quattro i tipi);
   - interesse;
@@ -273,19 +272,22 @@ Tutta l'interfaccia è in italiano. L'applicazione si usa interamente dalla dash
   - fonte: solo le fonti della pagina, e tra queste quelle dei tipi selezionati (tutte se non è selezionato nessun tipo); una fonte scelta che non appartiene ai tipi selezionati si ignora;
   - cuore.
 
-  Fonti e interessi sono caselle in un pannello a destra dell'elenco, in due gruppi con titolo, "Fonti" e "Interessi", separati da una riga; sugli schermi stretti il pannello sta sopra l'elenco e si apre con un clic. Gli altri filtri restano sopra l'elenco. Dentro lo stesso filtro i valori si combinano in OR, filtri diversi si combinano in AND.
+  Fonti e interessi sono caselle in un pannello a destra dell'elenco, in due gruppi con titolo, "Fonti" e "Interessi", separati da una riga; il pannello resta fermo a schermo sotto la testata mentre l'elenco scorre, e scorre per conto suo se è più alto dello schermo (decisione 75); sugli schermi stretti sta sopra l'elenco e si apre con un clic. Gli altri filtri restano sopra l'elenco. Dentro lo stesso filtro i valori si combinano in OR, filtri diversi si combinano in AND.
 - `UI-07` **Ordinamento** delle pagine Notizie, con verso invertibile, per due criteri:
   - pertinenza, che è il default: conta il punteggio più alto, oppure il più alto tra gli interessi filtrati;
   - data di pubblicazione: per le notizie con data incerta conta la data di scoperta.
 - `UI-08` **Archivio**: tutte le notizie con il cuore, di ogni sorgente, in una pagina sola. Non vengono mai cancellate e hanno gli stessi filtri e ordinamenti delle pagine Notizie, con il filtro per tipo su tutti e quattro i tipi; il pannello mostra solo le fonti delle notizie con il cuore.
 - `UI-09` **Timeline**:
-  - è un elenco compatto di argomenti: per ognuno mostra solo il nome, i metadati (numero di notizie, periodo, ultimo aggiornamento, notizie in archivio, notizie arrivate con l'ultima esecuzione) e i bottoni per rinominare, unire ed eliminare;
+  - è un elenco compatto di argomenti: per ognuno mostra solo il nome, i metadati (numero di notizie, periodo, ultimo aggiornamento, notizie in archivio, notizie arrivate con l'ultima esecuzione) e i bottoni per rinominare, unire ed eliminare. Eliminare agisce subito, senza conferma: le notizie restano, senza argomento (decisione 76);
   - compaiono solo gli argomenti con almeno 2 notizie, prima quelli aggiornati più di recente;
+  - in cima c'è la sezione **Temi** (`ESE-08b`), con il bottone "Nuovo tema" che chiede il nome e la descrizione facoltativa: il tema esiste subito, vuoto, e riceve le notizie dalla prossima esecuzione. I temi compaiono anche con meno di 2 notizie, prima quelli aggiornati più di recente e i vuoti per ultimi. Sotto ci sono gli argomenti;
+  - un filtro mostra tutti gli argomenti e i temi, solo quelli con almeno una notizia con il cuore oppure solo quelli senza notizie con il cuore;
   - cliccando un argomento si apre la **pagina dell'argomento**, con un indirizzo proprio, che mostra tutte le sue notizie in ordine di tempo, cioè quelle degli ultimi 7 giorni e quelle in archivio. Ogni notizia apre la pagina della notizia specifica (`UI-13`). Anche qui si può rinominare, unire ed eliminare l'argomento;
+  - nella pagina dell'argomento un interruttore lo marca come tema o gli toglie il segno, e per un tema si scrive o si cambia la descrizione. Un argomento che smette di essere tema torna alle regole degli argomenti: con meno di 2 notizie sparisce dalla Timeline, senza notizie viene cancellato (`ESE-10`). Unendo due argomenti, se almeno uno è un tema la destinazione diventa tema, tiene nome e descrizione, e prende la descrizione dell'altro se non ne ha una. Le notizie già presenti non si riassegnano a un tema nuovo: si portano dentro con "Unisci". Da fuori casa si fa tutto, come per gli argomenti;
   - nella Timeline e nella pagina dell'argomento un **cuore** vale per tutte le sue notizie: se almeno una non ha il cuore, lo mette a tutte; se lo hanno tutte, lo toglie a tutte, dopo una conferma che ricorda che quelle più vecchie di 7 giorni saranno cancellate alla pulizia. Da fuori casa il cuore si mette ma non si toglie, come per una notizia (decisione 71);
   - nella pagina dell'argomento, con almeno 2 notizie, il bottone "Riassumi l'evoluzione" chiede all'LLM dell'elaborazione un racconto di 100-250 parole: di cosa si tratta, come si è evoluto con le date dei passaggi, a che punto è oggi, solo con ciò che c'è nelle notizie. Il testo si salva sull'argomento con la data e il numero di notizie; quando le notizie cambiano (nuove, scadute o unite) si mostra "da aggiornare" e il bottone diventa "Aggiorna il riassunto". Aggiornando, l'LLM riceve anche il riassunto precedente e ne tiene i fatti, così l'inizio della storia resta anche quando le prime notizie sono già state cancellate. La chiamata parte solo su richiesta, mai durante le esecuzioni, e consuma quota (decisione 72).
 - `UI-10` **Impostazioni**: si aprono dall'ingranaggio come finestra sopra la pagina corrente, nello stile delle impostazioni delle app Claude, e si chiudono con la X o con Esc. Sul telefono occupano tutto lo schermo. A sinistra c'è l'elenco delle sezioni, ognuna con la sua icona; a destra il contenuto della sezione scelta. Le sezioni sono:
-  - **Interessi**: interessi con raffinamenti e proposte da approvare. Ogni interesse è compresso e mostra solo il nome; un clic lo espande per vedere e modificare descrizione e raffinamento;
+  - **Interessi**: interessi e proposte di nuovi interessi da approvare. Ogni interesse è compresso e mostra solo il nome; un clic lo espande per vedere e modificare la descrizione;
   - **Canali YouTube**, ognuno con la sua soglia (`ESE-06`);
   - **Siti web**, con il loro profilo e la loro soglia;
   - **arXiv**: categorie, ognuna con la sua soglia, e tetto di paper;
@@ -306,7 +308,7 @@ Tutta l'interfaccia è in italiano. L'applicazione si usa interamente dalla dash
     - Telegram: bot non collegato o token non più valido;
     - Avvio: la registrazione dell'avvio all'accensione è fallita o non è più valida;
   - **novità** (pallino), per cose da guardare o approvare:
-    - Interessi: proposte di raffinamento da approvare;
+    - Interessi: proposte di nuovi interessi da approvare;
     - Siti web: un profilo è stato rigenerato e le differenze sono da guardare (`WEB-25`), oppure un sito appena aggiunto o con il profilo appena rigenerato propone siti collegati non ancora attivati (`WEB-07`). Questi segnali durano fino alla raccolta successiva: dopo, i siti collegati restano attivabili dal profilo ma senza segnale;
 
   Se una sezione ha entrambi i tipi di segnale, si mostra l'avvertimento. Il segnale sparisce da solo quando la causa viene risolta.
@@ -317,7 +319,7 @@ Tutta l'interfaccia è in italiano. L'applicazione si usa interamente dalla dash
   Il bot Telegram (`TG-01`) è l'ultimo passo, facoltativo: la configurazione si completa anche senza, e un bot mai collegato non dà segnali; lo danno un collegamento a metà (token senza chat, o chat senza token) e un token non più valido (decisione 70).
 - `UI-12` **Aiuto**: si apre dall'icona in basso nella sidebar. È una pagina statica che spiega come usare l'intera applicazione:
   - fonti e profili dei siti;
-  - interessi e raffinamento;
+  - interessi e proposte di nuovi interessi;
   - il cuore;
   - argomenti;
   - grafi;
@@ -345,7 +347,7 @@ Aggiunta il 25 novembre 2026. Le decisioni e gli esempi disegnati sono in [grafi
 - `GRA-07` Una notizia si aggiunge a un grafo in due modi:
   - dalla notizia, con "Aggiungi a un grafo" nella pagina della notizia (`UI-13`) e negli elenchi di Notizie, Archivio e pagina dell'argomento: si sceglie il grafo e, se si vuole, la sezione;
   - dal grafo, con una ricerca tra le notizie che esistono ancora (ultimi 7 giorni, archivio, notizie già in altri grafi).
-- `GRA-08` Una notizia che sta in almeno un grafo non viene cancellata dopo 7 giorni, anche senza cuore (`ESE-09`). Il grafo non mette il cuore e non conta per il raffinamento. Tolta dall'ultimo grafo, la notizia torna alla regola dei 7 giorni.
+- `GRA-08` Una notizia che sta in almeno un grafo non viene cancellata dopo 7 giorni, anche senza cuore (`ESE-09`). Il grafo non mette il cuore. Tolta dall'ultimo grafo, la notizia torna alla regola dei 7 giorni.
 - `GRA-09` **Togliere** (solo dal PC, `AMB-02`; da fuori casa si crea, si aggiunge e si modifica):
   - eliminare un grafo chiede una conferma, che ricorda che le notizie senza cuore e in nessun altro grafo torneranno alla regola dei 7 giorni;
   - eliminare una sezione non elimina il suo contenuto: notizie e sottosezioni passano alla sezione che la conteneva, o sotto la radice;
@@ -402,7 +404,7 @@ Aggiunta il 25 novembre 2026. Le decisioni e gli esempi disegnati sono in [grafi
 - `ACC-03` Se si avvia una seconda esecuzione mentre la prima è in corso, la richiesta viene rifiutata da tutti e quattro i canali di avvio (`ESE-02`).
 - `ACC-04` Dopo un riavvio, i dati elencati in `PER-01` sono ancora presenti e invariati.
 - `ACC-05` Una notizia non archiviata più vecchia di 7 giorni viene cancellata alla pulizia successiva. Una notizia archiviata o in un grafo non viene mai cancellata.
-- `ACC-06` Dopo aver messo il cuore a 3 notizie dello stesso interesse, alla fine dell'esecuzione successiva compare una proposta di raffinamento. La descrizione dell'interesse resta invariata finché l'utente non approva.
+- `ACC-06` *Tolto il 10 dic 2026 con il raffinamento (decisione 74).*
 - `ACC-07` Un messaggio al bot da una chat diversa da quella configurata non produce nessun effetto.
 - `ACC-08` Nessuna chiave o token compare nei file tracciati da git.
 - `ACC-09` Con l'avvio all'accensione attivo, sia su Windows sia su Linux, si accende il PC senza accedere al sistema e si manda `/aggiorna` al bot: l'esecuzione parte e il messaggio di fine esecuzione arriva.

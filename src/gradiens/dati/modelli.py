@@ -5,12 +5,13 @@ Le date sono salvate in UTC senza fuso orario; la dashboard le mostra nell'ora l
 
 from datetime import datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, String, Text
+from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, ForeignKeyConstraint, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 TEMI = ("auto", "light", "dark")
 TIPI_NOTIZIA = ("arxiv", "sito", "video", "short")
 FONTE_DI_TIPO = {"arxiv": "arxiv", "video": "youtube", "short": "youtube", "sito": "siti"}
+VISUALIZZAZIONI = ("riquadri", "nodi")  # GRA-05
 
 
 class Base(DeclarativeBase):
@@ -123,6 +124,7 @@ class Notizia(Base):
     argomento_id: Mapped[int | None] = mapped_column(
         ForeignKey("argomenti.id", ondelete="SET NULL"), index=True
     )  # ESE-08
+    nota: Mapped[str | None] = mapped_column(Text)  # GRA-15: HTML ridotto ai soli tag della barra di formattazione
 
     argomento: Mapped[Argomento | None] = relationship(back_populates="notizie")
 
@@ -194,3 +196,69 @@ class NotiziaDaRiprovare(Base):
     titolo: Mapped[str] = mapped_column(Text)
     sommario: Mapped[str] = mapped_column(Text)
     pubblicata_il: Mapped[datetime]
+
+
+class Grafo(Base):
+    """Notizie collegate a mano dall'utente (GRA-01), con sezioni e collegamenti.
+
+    La disposizione (GRA-06, GRA-12) è un JSON per visualizzazione, come lo tiene la pagina del grafo:
+    `{"posizioni": {nodo: {x, y, fissa}}, "lati": {freccia: {da, a}}, "tratti": {freccia: [{x, y}]}}`, con i nodi
+    scritti "radice", "n<id notizia>", "s<id sezione>" e le frecce "c<id collegamento>" (ADR 0014)."""
+
+    __tablename__ = "grafi"
+    __table_args__ = (CheckConstraint(f"visualizzazione IN {VISUALIZZAZIONI}", name="visualizzazione_valida"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nome: Mapped[str] = mapped_column(String(200))
+    visualizzazione: Mapped[str] = mapped_column(String(8), default="riquadri")
+    creato_il: Mapped[datetime]
+    modificato_il: Mapped[datetime]  # GRA-10: la pagina Grafi mette prima i modificati di recente
+    disposizione_riquadri: Mapped[str | None] = mapped_column(Text)
+    disposizione_nodi: Mapped[str | None] = mapped_column(Text)
+
+
+class SezioneGrafo(Base):
+    """Parte di un grafo con titolo e colore (GRA-02). Senza genitore sta sotto la radice."""
+
+    __tablename__ = "sezioni_grafi"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    grafo_id: Mapped[int] = mapped_column(ForeignKey("grafi.id", ondelete="CASCADE"), index=True)
+    titolo: Mapped[str] = mapped_column(String(200))
+    colore: Mapped[str] = mapped_column(String(7))  # "#rrggbb", uno dei colori proposti dalla pagina del grafo
+    # Eliminando una sezione il contenuto passa al genitore (GRA-09): lo fa il codice, non il database.
+    genitore_id: Mapped[int | None] = mapped_column(ForeignKey("sezioni_grafi.id", ondelete="SET NULL"))
+
+
+class NotiziaInGrafo(Base):
+    """Una notizia in un grafo, al più una volta (GRA-01). Finché ce n'è una, la notizia non scade (GRA-08)."""
+
+    __tablename__ = "notizie_grafi"
+
+    grafo_id: Mapped[int] = mapped_column(ForeignKey("grafi.id", ondelete="CASCADE"), primary_key=True)
+    notizia_id: Mapped[int] = mapped_column(ForeignKey("notizie.id", ondelete="CASCADE"), primary_key=True, index=True)
+    sezione_id: Mapped[int | None] = mapped_column(ForeignKey("sezioni_grafi.id", ondelete="SET NULL"))
+    aggiunta_il: Mapped[datetime]
+
+
+class Collegamento(Base):
+    """Freccia tra due notizie dello stesso grafo, al più una per verso (GRA-03). Le chiavi esterne puntano alle
+    notizie nel grafo: togliendo una notizia dal grafo spariscono anche le sue frecce (GRA-09)."""
+
+    __tablename__ = "collegamenti"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["grafo_id", "da_id"], ["notizie_grafi.grafo_id", "notizie_grafi.notizia_id"], ondelete="CASCADE"
+        ),
+        ForeignKeyConstraint(
+            ["grafo_id", "a_id"], ["notizie_grafi.grafo_id", "notizie_grafi.notizia_id"], ondelete="CASCADE"
+        ),
+        UniqueConstraint("grafo_id", "da_id", "a_id", name="un_collegamento_per_verso"),
+        CheckConstraint("da_id != a_id", name="non_su_se_stessa"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    grafo_id: Mapped[int] = mapped_column(index=True)
+    da_id: Mapped[int]
+    a_id: Mapped[int]
+    etichetta: Mapped[str] = mapped_column(String(60), default="")

@@ -524,3 +524,37 @@ form:has(input[name="automatica"]:not(:checked)) .solo-se-automatica { display: 
 @media (max-width: 700px) {
   .pannello-filtri { padding: 10px 16px; }
 }
+
+/* ---------- Grafi (GRA-07, GRA-10): pagina Grafi, "Aggiungi a un grafo", grafi della notizia ---------- */
+.azioni-testata { flex: none; display: flex; gap: 8px; }
+.azioni-testata details, .aggiungi-grafo { position: relative; }
+.azioni-testata summary, .aggiungi-grafo > summary { list-style: none; cursor: pointer; }
+.azioni-testata summary::-webkit-details-marker, .aggiungi-grafo > summary::-webkit-details-marker { display: none; }
+.azioni-dettaglio .aggiungi-grafo .popover { left: 0; right: auto; top: 46px; }
+.n-azioni:has(details[open]) { z-index: 7; }  /* il box aperto sta sopra le icone delle righe sotto */
+.popover label { display: block; font-size: 12.5px; color: var(--tenue); margin-bottom: 4px; }
+.popover .errore-campo { color: var(--errore); }
+.solo-pc { font-size: 12px; color: var(--tenue); margin: 6px 0 0; }
+.elenco-grafi { list-style: none; margin: 0; padding: 0; }
+.elenco-grafi li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--bordo); }
+.elenco-grafi li:last-child { border-bottom: 0; }
+.elenco-grafi span > a { text-decoration: none; font-family: var(--font-titoli); font-weight: 600; font-size: 15.5px; }
+.elenco-grafi span > a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- Note della notizia (GRA-15) ---------- */
+.note { border: 1px solid var(--bordo); border-radius: 10px; background: var(--bg); }
+.note:focus-within { border-color: var(--accento-testo); }
+.note-barra { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-bottom: 1px solid var(--bordo); }
+.note-barra .bottone-icona { width: 28px; height: 28px; }
+.note-barra .bottone-icona .icona { width: 16px; height: 16px; }
+.note-barra .bottone-icona[aria-pressed="true"] { background: var(--accento-tenue); color: var(--accento-testo); }
+.note-testo { min-height: 160px; max-height: 60vh; overflow-y: auto; padding: 10px 12px; font-size: 14px; line-height: 1.5; outline: none; overflow-wrap: anywhere; }
+.note-testo:empty::before { content: attr(data-vuoto); color: var(--tenue); pointer-events: none; }
+.note-testo > :first-child { margin-top: 0; }
+.note-testo > :last-child { margin-bottom: 0; }
+.note-testo p { margin: 0 0 8px; }
+.note-testo h3 { margin: 12px 0 6px; font-family: var(--font-titoli); font-size: 15.5px; }
+.note-testo ul, .note-testo ol { margin: 0 0 8px; padding-left: 22px; }
+.note-testo blockquote { margin: 0 0 8px; padding-left: 10px; border-left: 3px solid var(--bordo); color: var(--tenue); }
+.note-testo a { color: var(--accento-testo); }
+.note-stato { min-height: 18px; padding: 0 12px 6px; font-size: 12px; color: var(--tenue); text-align: right; }

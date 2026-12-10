@@ -1,0 +1,21 @@
+{# Box "Aggiungi a un grafo" (GRA-07), uguale nella pagina della notizia e negli elenchi. Cambiando grafo il server
+   ridà il box con le sezioni di quel grafo; con "Nuovo grafo…" chiede il nome. #}
+<form class="popover" hx-post="/notizie/{{ notizia_id }}/aggiungi-a-grafo" hx-target="this" hx-swap="outerHTML">
+  <label for="grafo-{{ notizia_id }}">Grafo</label>
+  <select class="selettore" id="grafo-{{ notizia_id }}" name="grafo"
+          hx-get="/notizie/{{ notizia_id }}/aggiungi-a-grafo" hx-trigger="change" hx-target="closest form" hx-swap="outerHTML">
+    {% for g in liberi %}<option value="{{ g.id }}"{% if scelto == g.id|string %} selected{% endif %}>{{ g.nome }}</option>{% endfor %}
+    <option value="nuovo"{% if scelto == "nuovo" %} selected{% endif %}>Nuovo grafo…</option>
+  </select>
+  {% if scelto == "nuovo" %}
+  <input class="campo" name="nome" maxlength="200" required placeholder="Nome del nuovo grafo" aria-label="Nome del nuovo grafo" autofocus>
+  {% else %}
+  <label for="sezione-{{ notizia_id }}">Sezione</label>
+  <select class="selettore" id="sezione-{{ notizia_id }}" name="sezione"{% if not sezioni %} disabled{% endif %}>
+    <option value="">Nessuna, sotto la radice</option>
+    {% for sezione, profondita in sezioni %}<option value="{{ sezione.id }}">{{ "— " * profondita }}{{ sezione.titolo }}</option>{% endfor %}
+  </select>
+  {% endif %}
+  {% if errore %}<p class="errore-campo" role="alert">{{ errore }}</p>{% endif %}
+  <button class="bottone piccolo">Aggiungi</button>
+</form>

@@ -1,9 +1,11 @@
-"""Regole dei grafi che controlla il database (GRA-01, GRA-03, GRA-09)."""
+"""Grafi: regole che controlla il database (GRA-01, GRA-03, GRA-09) e funzioni di `dati.grafi`."""
 
 import pytest
 from sqlalchemy.exc import IntegrityError
 
+from gradiens.dati import grafi
 from gradiens.dati.database import crea_motore, fabbrica_sessioni, migra
+from gradiens.dati.impostazioni import ImpostazioneNonValida
 from gradiens.dati.modelli import Collegamento, Grafo, Notizia, NotiziaInGrafo, SezioneGrafo
 from gradiens.dati.notizie import adesso
 
@@ -75,3 +77,81 @@ def test_eliminare_un_grafo_toglie_tutto_tranne_le_notizie(s):
     s.delete(g)
     s.commit()
     assert [s.query(t).count() for t in (SezioneGrafo, NotiziaInGrafo, Collegamento, Notizia)] == [0, 0, 0, 2]
+
+
+# ---------- Funzioni di `dati.grafi` ----------
+
+
+def test_elenco_dei_grafi_con_conteggi_prima_i_modificati_di_recente(s):
+    vecchio, _ = grafo_con(s, 2)
+    s.add(SezioneGrafo(grafo_id=vecchio.id, titolo="Sezione", colore="#C0613D"))
+    s.commit()
+    nuovo = grafi.crea(s, "  Nuovo   grafo ")
+    assert nuovo.nome == "Nuovo grafo" and nuovo.visualizzazione == "riquadri"
+    assert [(r.grafo.nome, r.notizie, r.sezioni) for r in grafi.elenca(s)] == [("Nuovo grafo", 0, 0), ("Prova", 2, 1)]
+    grafi.rinomina(s, vecchio.id, "Rinominato")  # una modifica lo riporta in cima
+    assert [r.grafo.nome for r in grafi.elenca(s)] == ["Rinominato", "Nuovo grafo"]
+    with pytest.raises(ImpostazioneNonValida):
+        grafi.crea(s, "   ")
+
+
+def test_aggiungere_una_notizia_al_grafo_o_a_una_sua_sezione(s):
+    g, [a] = grafo_con(s, 1)
+    altro = grafi.crea(s, "Altro")
+    sezione = SezioneGrafo(grafo_id=g.id, titolo="Difese", colore="#2F8A74")
+    s.add(sezione)
+    s.commit()
+    with pytest.raises(ImpostazioneNonValida, match="già nel grafo"):
+        grafi.aggiungi_notizia(s, g.id, a)
+    with pytest.raises(ImpostazioneNonValida, match="non è di questo grafo"):
+        grafi.aggiungi_notizia(s, altro.id, a, sezione.id)
+    grafi.aggiungi_notizia(s, altro.id, a)
+    s.query(NotiziaInGrafo).filter_by(grafo_id=g.id).update({"sezione_id": sezione.id})
+    s.commit()
+    assert [(x.nome, y.titolo if y else None) for x, y in grafi.grafi_di(s, a)] == [
+        ("Altro", None),
+        ("Prova", "Difese"),
+    ]
+
+
+def test_sezioni_in_ordine_di_albero(s):
+    g = grafi.crea(s, "G")
+    attacchi = SezioneGrafo(grafo_id=g.id, titolo="Attacchi", colore="#C0613D")
+    difese = SezioneGrafo(grafo_id=g.id, titolo="Difese", colore="#2F8A74")
+    s.add_all([attacchi, difese])
+    s.flush()
+    s.add(SezioneGrafo(grafo_id=g.id, titolo="Iniezioni", colore="#B7791F", genitore_id=attacchi.id))
+    s.commit()
+    assert [(x.titolo, p) for x, p in grafi.sezioni_in_ordine(s, g.id)] == [
+        ("Attacchi", 0),
+        ("Iniezioni", 1),
+        ("Difese", 0),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("html", "pulita"),
+    [
+        ('<div style="x" onclick="y()">Ciao <span><b>forte</b></span></div>', "<p>Ciao <strong>forte</strong></p>"),
+        ("<p>a<img src=x onerror=alert(1)><script>alert(2)</script>b</p>", "<p>ab</p>"),
+        (
+            '<a href="javascript:alert(1)">no</a> <a href="https://e.org" onclick="x">sì</a>',
+            'no <a href="https://e.org" target="_blank" rel="noopener noreferrer">sì</a>',
+        ),
+        ("<h1>Titolo</h1><table><tr><td>cella</td></tr></table>", "<h3>Titolo</h3>cella"),
+        ("<strong>x<img>y</strong>z", "<strong>xy</strong>z"),
+        ("<b>lasciato aperto", "<strong>lasciato aperto</strong>"),
+        ("&lt;script&gt; resta testo", "&lt;script&gt; resta testo"),
+        ("<p><br></p>", ""),
+    ],
+)
+def test_la_nota_tiene_solo_i_formati_della_barra(html, pulita):
+    assert grafi.pulisci_nota(html) == pulita
+
+
+def test_nota_vuota_non_salvata_e_nota_troppo_lunga_rifiutata(s):
+    _, [a] = grafo_con(s, 1)
+    assert grafi.salva_nota(s, a, "<p>da <i>rileggere</i></p>") == "<p>da <em>rileggere</em></p>"
+    assert grafi.salva_nota(s, a, "<p><br></p>") == "" and s.get(Notizia, a).nota is None
+    with pytest.raises(ImpostazioneNonValida):
+        grafi.salva_nota(s, a, "x" * (grafi.MASSIMA_NOTA + 1))

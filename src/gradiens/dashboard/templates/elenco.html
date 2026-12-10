@@ -23,6 +23,9 @@
       <div class="n-azioni">
         <a class="bottone-icona" href="{{ n.url }}" target="_blank" rel="noopener noreferrer"
            aria-label="Apri l'originale in una nuova scheda" title="Apri l'originale">{{ icona("esterno") }}</a>
+        <details class="aggiungi-grafo" hx-get="/notizie/{{ n.id }}/aggiungi-a-grafo" hx-trigger="toggle[this.open]" hx-target="find .popover" hx-swap="outerHTML">
+      <summary class="bottone-icona" title="Aggiungi a un grafo" aria-label="Aggiungi a un grafo">{{ icona("grafi") }}</summary>
+      <div class="popover"><p>Un attimo…</p></div></details>
         {% include "cuore.html" %}
       </div>
     </li>

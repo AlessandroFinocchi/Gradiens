@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "icone.html" import icona with context %}
+{# Pagina Grafi (GRA-10): prima i grafi modificati più di recente. Eliminare si fa solo dal PC (GRA-09). #}
+{% block titolo %}Grafi{% endblock %}
+{% block contenuto %}
+<main class="pagina">
+  <header class="testata">
+    <div class="testata-riga">
+      <div>
+        <h1>Grafi</h1>
+        <div class="sottotitolo">Notizie collegate a mano, divise in sezioni. Le notizie in un grafo non vengono cancellate dopo 7 giorni. Prima i grafi modificati più di recente.</div>
+      </div>
+      <div class="azioni-testata">
+        <details><summary class="bottone">{{ icona("aggiungi") }}Nuovo grafo</summary>
+          <form class="popover" hx-post="/grafi">
+            <p>Dai un nome al grafo. Le notizie le aggiungi dopo, dal grafo o da ogni notizia.</p>
+            <input class="campo" name="nome" maxlength="200" required placeholder="Es. Sicurezza degli agenti LLM" aria-label="Nome del grafo">
+            <button class="bottone piccolo">Crea il grafo</button>
+          </form></details>
+      </div>
+    </div>
+  </header>
+  {% if elenco %}
+  <ul class="elenco-argomenti">
+    {% for r in elenco %}{% set g = r.grafo %}
+    <li class="riga-argomento">
+      <div>
+        <h2><a href="/grafi/{{ g.id }}">{{ g.nome }}</a></h2>
+        <div class="riga-info"><span>{{ r.notizie }} {{ "notizia" if r.notizie == 1 else "notizie" }} · {% if r.sezioni %}{{ r.sezioni }} {{ "sezione" if r.sezioni == 1 else "sezioni" }}{% else %}nessuna sezione{% endif %} · {{ "a " ~ g.visualizzazione }} · modificato {{ g.modificato_il|data_relativa }}</span></div>
+      </div>
+      <div class="azioni-argomento">
+        <details><summary class="bottone-icona" title="Rinomina" aria-label="Rinomina il grafo">{{ icona("matita") }}</summary>
+          <form class="popover" hx-post="/grafi/{{ g.id }}/rinomina">
+            <input class="campo" name="nome" value="{{ g.nome }}" maxlength="200" required aria-label="Nuovo nome"><button class="bottone piccolo">Rinomina</button></form></details>
+        <details><summary class="bottone-icona" title="Elimina" aria-label="Elimina il grafo">{{ icona("cestino") }}</summary>
+          <form class="popover" hx-post="/grafi/{{ g.id }}/elimina">
+            <p>Le notizie restano. Quelle senza cuore e in nessun altro grafo tornano alla regola dei 7 giorni: le più vecchie saranno cancellate alla prossima pulizia.</p>
+            <button class="bottone piccolo"{{ disattiva_fuori(request) }}>Elimina il grafo</button>
+            {% if not dal_pc(request) %}<p class="solo-pc">Solo dal PC: da fuori casa questo bottone è disattivato.</p>{% endif %}</form></details>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="vuoto-pagina">
+    {{ icona("grafi") }}
+    <h2>Ancora nessun grafo</h2>
+    <p>Un grafo raccoglie le notizie che vuoi tenere insieme: le dividi in sezioni e le colleghi con frecce. Crealo qui, oppure da una notizia con «Aggiungi a un grafo».</p>
+  </div>
+  {% endif %}
+</main>
+{% endblock %}

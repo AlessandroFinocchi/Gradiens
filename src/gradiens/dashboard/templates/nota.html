@@ -1,0 +1,12 @@
+{# Nota della notizia (GRA-15): la barra e il salvataggio li fa static/note.js. La nota è già ripulita dal server
+   (`grafi.pulisci_nota`), quindi si inserisce come HTML. #}
+{% from "icone.html" import icona with context %}
+<div class="note" data-notizia="{{ n.id }}">
+  <div class="note-barra" role="toolbar" aria-label="Formattazione della nota">
+    {% for comando, nome_icona, nome in [("bold", "grassetto", "Grassetto (Ctrl+B)"), ("italic", "corsivo", "Corsivo (Ctrl+I)"), ("strikeThrough", "barrato", "Barrato"), ("titoletto", "titoletto", "Titoletto"), ("insertUnorderedList", "puntato", "Elenco puntato"), ("insertOrderedList", "numerato", "Elenco numerato"), ("citazione", "citazione", "Citazione"), ("link", "link", "Link"), ("pulisci", "pulisci", "Togli la formattazione")] %}
+    <button type="button" class="bottone-icona" data-comando="{{ comando }}" title="{{ nome }}" aria-label="{{ nome }}" aria-pressed="false">{{ icona(nome_icona) }}</button>
+    {% endfor %}
+  </div>
+  <div class="note-testo" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note" data-vuoto="Scrivi una nota: idee, collegamenti, cosa verificare…">{{ (n.nota or "")|safe }}</div>
+  <div class="note-stato" aria-live="polite"></div>
+</div>

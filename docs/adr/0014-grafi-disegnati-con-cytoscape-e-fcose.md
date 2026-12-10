@@ -66,9 +66,14 @@ progetto (vedi le opzioni scartate).
   `cytoscape.min.js` (3.35.0, circa 430 KB). Si carica solo nella pagina del grafo e si aggiorna a mano. Niente Node
   né compilazione.
 - La pagina del grafo è l'unica con uno script del progetto non banale (`grafo.js`): disegno, griglia, percorsi delle
-  frecce, gesti, disposizioni e invio delle modifiche. Percorsi, lati automatici e disposizioni sono funzioni pure sui
-  dati, da coprire con test. Le regole (cosa si può togliere da fuori casa, conservazione delle notizie) restano nel
-  server.
+  frecce, gesti, disposizioni e invio delle modifiche. Le regole (cosa si può togliere da fuori casa, conservazione
+  delle notizie) restano nel server.
+- Percorsi delle frecce, lati automatici e disposizioni stanno in `static/grafo-calcoli.js`: funzioni pure che
+  ricevono misure e posizioni invece di leggerle da Cytoscape, caricate dalla pagina prima di `grafo.js`. Si testano
+  con `node --test` (già dentro Node: niente npm, `package.json` né compilazione). Un test pytest li lancia se `node`
+  è nel `PATH` e li salta se manca, così `uv run pytest` resta l'unico comando; la CI installa Node, quindi lì girano
+  sempre, su Windows e su Linux. Node serve solo a chi sviluppa, non a chi usa Gradiens (decisione dell'utente del
+  10 dic; scartati Playwright, troppo pesante, e le sole prove a mano).
 - Le rotte che salvano le modifiche del grafo rispondono in JSON alla tela; quelle che tolgono qualcosa
   controllano che la richiesta venga dal PC (`GRA-09`, `AMB-02`), come le altre azioni "solo dal PC".
 - Posizioni dei nodi, lati delle frecce e tratti spostati si salvano nel database per grafo e per visualizzazione,

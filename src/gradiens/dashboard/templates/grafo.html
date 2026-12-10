@@ -41,5 +41,6 @@
 <template id="modello-nota">{% with n = {"id": "", "nota": ""} %}{% include "nota.html" %}{% endwith %}</template>
 <script id="dati-grafo" type="application/json">{{ dati|tojson }}</script>
 <script src="{{ statico('cytoscape.min.js') }}" defer></script>
+<script src="{{ statico('grafo-calcoli.js') }}" defer></script>
 <script src="{{ statico('grafo.js') }}" defer></script>
 {% endblock %}

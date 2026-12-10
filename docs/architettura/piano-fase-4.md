@@ -22,9 +22,10 @@ Le preview approvate in `mockup/` sono la base dei template Jinja2.
 - **Fetta 9, grafi** (10 dic): la pagina del grafo è `static/grafo.js`, ricavato dalla preview approvata; ogni modifica
   va a una rotta JSON di `dashboard/rotte_grafi.py`, che risponde con il grafo aggiornato. La disposizione si manda
   0,4 s dopo l'ultimo spostamento e non conta come modifica del grafo per l'ordine della pagina Grafi (la pagina la
-  salva anche solo aprendo un grafo con notizie nuove). **Problemi aperti**: `grafo.js` non ha test automatici
-  (ADR 0014 chiede di coprire percorsi, lati e disposizioni, ma il progetto non ha Node); provata a mano solo in
-  Chromium su Linux, non in Firefox, su Windows né sul telefono.
+  salva anche solo aprendo un grafo con notizie nuove). Percorsi, lati e disposizioni sono in
+  `static/grafo-calcoli.js`, con i test in `tests/js/` (`node --test`, lanciato da pytest; ADR 0014). **Problemi
+  aperti**: provata a mano solo in Chromium su Linux, non in Firefox, su Windows né sul telefono; i gesti (trascinare
+  nodi, frecce e tratti) non hanno test automatici.
 
 - **Nuova fonte (fette 2 e 3)**: una funzione `raccogli(...)` che restituisce `Candidata` (vedi [struttura.md](struttura.md), "Contratti"), registrata nell'esecutore accanto ad arXiv. Il pre-filtro, la valutazione e il salvataggio restano invariati. Le metriche vanno divise per tipo di fonte (oggi c'è solo `arxiv`).
 - **Fetta 3, siti web**: può partire in parallelo allo `scraping-engineer` in `fonti/siti/`, perché il contratto delle fonti è fissato. Il `tester` prepara intanto le verifiche dei 13 siti in `tests/accettazione/`.

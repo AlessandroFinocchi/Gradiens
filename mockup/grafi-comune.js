@@ -90,3 +90,110 @@ const GRAFI = [
   { nome: "Riabilitazione del ginocchio", notizie: 9, sezioni: 4, visualizzazione: "a nodi", modificato: "22 nov" },
   { nome: "Ransomware nella sanità", notizie: 4, sezioni: 0, visualizzazione: "a riquadri", modificato: "18 nov" },
 ];
+
+// Note della notizia (GRA-15): una sola nota per notizia, la stessa nel grafo e nella pagina della notizia.
+// Testo formattato salvato come HTML ridotto ai soli tag ammessi; nella preview resta nel browser (localStorage),
+// nella fase 4 il server la ripulisce di nuovo prima di salvarla.
+ICONE.grassetto = '<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/>';
+ICONE.corsivo = '<path d="M14 5h-4M14 19h-4M14 5l-4 14"/>';
+ICONE.barrato = '<path d="M5 12h14M16 7a4 3 0 0 0-8 0c0 3 8 2 8 6a4 3 0 0 1-8 1"/>';
+ICONE.titoletto = '<path d="M6 5v14M14 5v14M6 12h8M18 19v-6l-2 1"/>';
+ICONE.puntato = '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>';
+ICONE.numerato = '<path d="M10 6h10M10 12h10M10 18h10M4 5l1-1v4M3.5 14.5a1.2 1.2 0 1 1 2 1L3.5 18h2.5"/>';
+ICONE.citazione = '<path d="M6 7h4v4c0 3-1.5 5-4 6M14 7h4v4c0 3-1.5 5-4 6"/>';
+ICONE.link = '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>';
+ICONE.pulisci = '<path d="M5 6h11M10 6l-3 13M15 15l5 5M20 15l-5 5"/>';
+
+const CHIAVE_NOTE = "gradiens-preview-note";
+function note() { try { return JSON.parse(localStorage.getItem(CHIAVE_NOTE)) || {}; } catch { return {}; } }
+const leggiNota = (id) => note()[id] || "";
+function scriviNota(id, html) {
+  const tutte = note();
+  if (html) tutte[id] = html; else delete tutte[id];
+  try { localStorage.setItem(CHIAVE_NOTE, JSON.stringify(tutte)); } catch { /* niente archivio del browser */ }
+}
+
+// Tiene solo i tag della barra (e i loro equivalenti), senza attributi tranne href http/https nei link.
+const TAG_NOTE = { P: "p", DIV: "p", BR: "br", B: "strong", STRONG: "strong", I: "em", EM: "em", S: "s", STRIKE: "s", DEL: "s",
+  H1: "h3", H2: "h3", H3: "h3", H4: "h3", UL: "ul", OL: "ol", LI: "li", BLOCKQUOTE: "blockquote", A: "a" };
+function pulisciNota(html) {
+  const sorgente = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html").body;
+  const copia = (da, a) => {
+    for (const n of da.childNodes) {
+      if (n.nodeType === Node.TEXT_NODE) { a.append(n.textContent); continue; }
+      if (n.nodeType !== Node.ELEMENT_NODE || ["SCRIPT", "STYLE", "TEMPLATE"].includes(n.tagName)) continue;
+      const tag = TAG_NOTE[n.tagName];
+      if (!tag) { copia(n, a); continue; }  // tag non ammesso: resta solo il contenuto
+      const el = document.createElement(tag);
+      if (tag === "a") {
+        const href = n.getAttribute("href") || "";
+        if (!/^https?:\/\//i.test(href)) { copia(n, a); continue; }
+        el.href = href; el.target = "_blank"; el.rel = "noopener noreferrer";
+      }
+      copia(n, el);
+      a.append(el);
+    }
+  };
+  const fuori = document.createElement("div");
+  copia(sorgente, fuori);
+  return fuori.textContent.trim() || fuori.querySelector("li") ? fuori.innerHTML : "";
+}
+
+// Editor: una barra di bottoni sopra un campo modificabile. Ogni modifica si salva da sola dopo un attimo.
+function editorNote(contenitore, idNotizia) {
+  const BOTTONI = [
+    ["bold", "grassetto", "Grassetto (Ctrl+B)"], ["italic", "corsivo", "Corsivo (Ctrl+I)"], ["strikeThrough", "barrato", "Barrato"],
+    ["titoletto", "titoletto", "Titoletto"], ["insertUnorderedList", "puntato", "Elenco puntato"], ["insertOrderedList", "numerato", "Elenco numerato"],
+    ["citazione", "citazione", "Citazione"], ["link", "link", "Link"], ["pulisci", "pulisci", "Togli la formattazione"],
+  ];
+  contenitore.innerHTML = `<div class="note">
+    <div class="note-barra" role="toolbar" aria-label="Formattazione della nota">${BOTTONI.map(([cmd, icona, nome]) =>
+      `<button type="button" class="bottone-icona" data-cmd="${cmd}" title="${nome}" aria-label="${nome}" aria-pressed="false">${ic(icona)}</button>`).join("")}</div>
+    <div class="note-testo" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note" data-vuoto="Scrivi una nota: idee, collegamenti, cosa verificare…"></div>
+    <div class="note-stato" aria-live="polite"></div>
+  </div>`;
+  const testo = contenitore.querySelector(".note-testo"), stato = contenitore.querySelector(".note-stato");
+  testo.innerHTML = leggiNota(idNotizia);
+  let attesa = 0;
+  const salvaPoi = () => {
+    stato.textContent = "";
+    clearTimeout(attesa);
+    attesa = setTimeout(() => { scriviNota(idNotizia, pulisciNota(testo.innerHTML)); stato.textContent = "Salvata"; }, 400);
+  };
+  const blocco = (tag) => document.queryCommandValue("formatBlock").toLowerCase() === tag;
+  const aggiornaBarra = () => {
+    for (const b of contenitore.querySelectorAll("[data-cmd]")) {
+      const cmd = b.dataset.cmd;
+      const attivo = cmd === "titoletto" ? blocco("h3") : cmd === "citazione" ? blocco("blockquote") : ["link", "pulisci"].includes(cmd) ? false : document.queryCommandState(cmd);
+      b.setAttribute("aria-pressed", attivo);
+    }
+  };
+  document.execCommand("defaultParagraphSeparator", false, "p");
+  contenitore.querySelector(".note-barra").addEventListener("mousedown", (e) => e.preventDefault());  // la selezione resta nel testo
+  contenitore.querySelector(".note-barra").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-cmd]"); if (!b) return;
+    testo.focus();
+    const cmd = b.dataset.cmd;
+    if (cmd === "titoletto") document.execCommand("formatBlock", false, blocco("h3") ? "p" : "h3");
+    else if (cmd === "citazione") document.execCommand("formatBlock", false, blocco("blockquote") ? "p" : "blockquote");
+    else if (cmd === "link") {
+      const href = prompt("Indirizzo del link (https://…)", "https://");
+      if (href && /^https?:\/\/\S+$/i.test(href)) document.execCommand("createLink", false, href);
+    } else if (cmd === "pulisci") { document.execCommand("removeFormat"); document.execCommand("unlink"); document.execCommand("formatBlock", false, "p"); }
+    else document.execCommand(cmd);
+    aggiornaBarra(); salvaPoi();
+  });
+  // Incollando da altre pagine restano solo i formati ammessi.
+  testo.addEventListener("paste", (e) => {
+    e.preventDefault();
+    const html = e.clipboardData.getData("text/html"), puro = e.clipboardData.getData("text/plain");
+    if (html) document.execCommand("insertHTML", false, pulisciNota(html));
+    else document.execCommand("insertText", false, puro);
+  });
+  // Un clic su un link nella nota lo apre (con Ctrl o Cmd, come negli editor), senza perdere la scrittura.
+  testo.addEventListener("click", (e) => { const a = e.target.closest("a"); if (a && (e.ctrlKey || e.metaKey)) window.open(a.href, "_blank", "noopener"); });
+  testo.addEventListener("input", salvaPoi);
+  testo.addEventListener("keyup", aggiornaBarra);
+  testo.addEventListener("mouseup", aggiornaBarra);
+  testo.addEventListener("blur", () => { if (attesa) { clearTimeout(attesa); scriviNota(idNotizia, pulisciNota(testo.innerHTML)); } });
+}

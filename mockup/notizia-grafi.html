@@ -39,6 +39,11 @@
       <p>Gli autori consigliano di separare le istruzioni dell'utente dal contenuto delle pagine e di chiedere una conferma prima di ogni azione che invia dati fuori.</p>
     </div>
 
+    <section class="riquadro" aria-labelledby="t-note">
+      <h2 id="t-note">Note</h2>
+      <div id="note-notizia"></div>
+    </section>
+
     <section class="riquadro" aria-labelledby="t-grafi">
       <h2 id="t-grafi">Grafi</h2>
       <ul class="elenco-grafi" id="grafi-notizia"></ul>
@@ -112,6 +117,8 @@ document.getElementById("form-aggiungi").onsubmit = (e) => {
   elencoGrafi(); opzioniGrafi();
 };
 opzioniGrafi(); elencoGrafi();
+// La stessa nota del riquadro laterale del grafo (GRA-15): questa pagina è la notizia n1.
+editorNote(document.getElementById("note-notizia"), "n1");
 </script>
 </body>
 </html>

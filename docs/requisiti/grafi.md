@@ -60,29 +60,55 @@ grafo si assegnano frecce in ingresso e in uscita. La disposizione dei nodi si f
    alto ci sono nome, visualizzazione, "Riordina", "Nuova sezione" e la ricerca; un clic su una notizia
    apre un riquadro laterale con titolo, fonte, data, link alla pagina della notizia e azioni sul nodo.
 
-9. **Frecce spezzate** (25 nov, dopo la preview): un doppio clic su una freccia aggiunge un punto di piega lì,
+9. **Frecce spezzate** (25 nov, dopo la preview; *superata dalla decisione 12*): un doppio clic su una freccia aggiunge un punto di piega lì,
    che si trascina; un doppio clic sul punto lo toglie. I punti si vedono solo con la freccia selezionata. Le
    pieghe si salvano in proporzione ai due nodi, così seguono la freccia quando un nodo si sposta, e
    separatamente per ciascuna visualizzazione; "Riordina" le toglie. In più, un'opzione per grafo disegna
    tutte le frecce ad angolo retto (come lo stile ortogonale di draw.io), passando anche dalle pieghe.
-10. **Aggancio dei nodi** (25 nov, dopo la preview): nella barra del grafo si sceglie "Aggancia", ricordato per
+10. **Aggancio dei nodi** (25 nov, dopo la preview; *superata dalla decisione 11*): nella barra del grafo si sceglie "Aggancia", ricordato per
     grafo: **guide** (predefinito, come draw.io: linee di allineamento con centri e bordi degli altri nodi e guide
     di distribuzione, il nodo si aggancia alla linea), **griglia** (il nodo si muove a scatti sulla griglia),
     **libero**. Tenendo premuto Alt l'aggancio si sospende per quel movimento.
+
+11. **Griglia sempre** (10 dic, dopo la seconda preview): i nodi si agganciano sempre alla griglia dello sfondo, senza
+    scelta; ogni nodo è largo e alto un numero pari di quadretti, così le frecce corrono sui lati dei quadretti e un
+    nodo non ne occupa mai uno a metà. Tolti "Aggancia" e Alt.
+12. **Frecce come in draw.io** (10 dic): sempre ad angolo retto (tolto "Angoli retti"); partono e arrivano solo al
+    centro di un lato. Una freccia nuova si trascina da un pallino al centro di un lato. I lati restano fissi quando i
+    nodi si spostano e si cambiano trascinando l'estremità su un altro lato. Il percorso è automatico e un tratto si
+    sposta trascinandolo (tolte le pieghe a doppio clic e il bottone "Nuova freccia da qui").
+13. **Etichette che non stanno** (10 dic): se nessun tratto della freccia è abbastanza lungo, l'etichetta non si mostra.
+14. **Albero orizzontale** (10 dic): nella vista a nodi la disposizione automatica è un albero da sinistra a destra (prima
+    era sparsa). I nodi spostati a mano restano dove sono; un nodo nuovo va sotto i suoi fratelli, nel primo spazio
+    libero.
+15. **Vista e selezione** (10 dic): il tasto destro trascinato sposta la vista; il sinistro trascinato sullo spazio
+    vuoto seleziona con un riquadro più elementi, che si spostano insieme o si tolgono insieme (anche con Canc, solo dal
+    PC). Maiusc o Ctrl + clic aggiunge o toglie un elemento.
+16. **Riordino compatto a riquadri** (10 dic): "Riordina" nella vista a riquadri dava un risultato sparso e diverso
+    ogni volta (fCoSE); ora è una disposizione a colonne nel verso delle frecce, compatta e sempre uguale. Se un lato è
+    già usato da un'altra freccia, la freccia nuova prende il lato dell'altro asse. Ogni modifica si salva da sola.
+17. **Note della notizia** (10 dic): nel riquadro laterale di una notizia c'è una sezione "Note" con testo formattato
+    (grassetto, corsivo, barrato, titoletto, elenchi, citazione, link). Scelte dell'utente: una sola nota per notizia,
+    la stessa in ogni grafo e nella pagina della notizia; la nota non protegge la notizia dalla cancellazione dopo 7
+    giorni.
+18. **Dove va una notizia cercata** (10 dic, punto 1 delle scelte di dettaglio): nella sezione selezionata; se è
+    selezionata una notizia, niente o più elementi, nella radice. Scelta dell'utente: lasciare la regola semplice invece
+    di mettere la notizia nella sezione della notizia selezionata.
 
 Fase 1 chiusa il 25 novembre 2026: i requisiti sono nel PRD (sezione 8.1, codici `GRA-*`) e in CONTEXT.md.
 
 ## Fase 2
 
-- **Libreria** (25 nov): Cytoscape.js con fCoSE, vedi [ADR 0014](../adr/0014-grafi-disegnati-con-cytoscape-e-fcose.md).
+- **Libreria** (25 nov): Cytoscape.js con fCoSE, vedi [ADR 0014](../adr/0014-grafi-disegnati-con-cytoscape-e-fcose.md). Dal 10 dic
+  solo Cytoscape.js: frecce, griglia e disposizioni sono codice del progetto.
 
 ## Fase 3 (preview)
 
 Preview del 25 nov: [grafi.html](../../mockup/grafi.html), [grafo.html](../../mockup/grafo.html),
 [notizia-grafi.html](../../mockup/notizia-grafi.html), con [grafi-comune.js](../../mockup/grafi-comune.js) e
 [grafi.css](../../mockup/grafi.css). Usano lo stile e la sidebar della dashboard di oggi
-(`src/gradiens/dashboard/static/stile.css`), non le preview del 2-6 nov, rimaste indietro. Cytoscape e fCoSE
-vengono dalla CDN con le versioni bloccate; nel codice saranno file della repo (ADR 0014). Si aprono con un
+(`src/gradiens/dashboard/static/stile.css`), non le preview del 2-6 nov, rimaste indietro. Cytoscape (e fino al 10 dic
+fCoSE) viene dalla CDN con la versione bloccata; nel codice sarà un file della repo (ADR 0014). Si aprono con un
 server locale sulla cartella della repo (configurazione `preview-mockup` in `.claude/launch.json`, porta 8791,
 perché la 8765 è di Gradiens).
 
@@ -110,3 +136,33 @@ gli angoli retti passano dalle pieghe; con le guide un nodo si allinea esattamen
 griglia il centro cade su multipli di 20, con Alt non si aggancia, e la posizione salvata è quella agganciata.
 Trovato e corretto: Cytoscape prende il verso della perpendicolare dalla retta tra i bordi dei due nodi, che si
 inverte quando i nodi sono accavallati (funzione `verso` in `grafo.html`; da portare in `grafo.js`).
+
+Terza preview (10 dic), con le decisioni 11-14. Le frecce non sono più disegnate da Cytoscape ma da uno strato SVG del
+progetto sopra la tela (ADR 0014, aggiornato). Verificato nel browser: nodi e frecce sempre sulla griglia, ad angolo
+retto e fuori dai nodi; su 3744 combinazioni di lati e posizioni vicine fra due notizie la freccia c'è sempre, tranne
+quando i nodi si toccano, e per questo fra due nodi resta sempre almeno un quadretto (lo screenshot dell'utente con la
+freccia sparita non si riproduce più); freccia nuova trascinata da un pallino; tratto spostato e salvato; estremità
+spostata su un altro lato; etichetta nascosta fra due nodi vicini e mostrata quando c'è spazio; albero nella vista a
+nodi e notizia nuova messa sotto i fratelli senza spostare gli altri; tema chiaro e scuro. Restava da decidere dove va una
+notizia cercata quando è selezionata una notizia invece di una sezione (punto 1 delle scelte di dettaglio): vedi la
+decisione 18.
+
+Stessa preview, poco dopo (decisione 15): verificati nel browser il riquadro di selezione (dentro la radice nella vista a
+riquadri e sullo spazio vuoto nella vista a nodi), lo spostamento del gruppo a scatti di griglia, Maiusc + clic, Canc
+con il messaggio di conferma, la cancellazione di sezioni annidate e il blocco da fuori casa. Il tasto destro è provato
+con eventi simulati (la vista si sposta, il menu del browser non compare); lo spostamento con un dito sul telefono non
+è provato.
+
+Decisione 16, verificata nel browser: la disposizione a riquadri dell'esempio è compatta, sulla griglia, senza frecce
+che attraversano nodi né porte condivise; "Riordina" dopo uno spostamento a mano ridà le stesse posizioni; con quattro
+notizie aggiunte (tre senza frecce, una in una sezione) nessun nodo ne tocca un altro. Lo zoom con la rotella, rotto
+dalla decisione 15, funziona di nuovo.
+
+Decisione 17, verificata nel browser: nel riquadro laterale grassetto (anche Ctrl+B), corsivo (Ctrl+I) ed elenco
+puntato si salvano da soli; Canc dentro la nota cancella testo e non toglie la notizia dal grafo; Esc esce dalla nota
+senza chiudere il riquadro; la pagina della notizia mostra la stessa nota. Il testo incollato perde script, immagini,
+stili, tabelle e link non http/https. Nella preview la nota resta nel browser; nella fase 4 la salva il server, che la
+ripulisce di nuovo con la stessa lista di tag ammessi prima di scriverla nel database.
+
+**Preview approvata dall'utente il 10 dicembre 2026**: fase 3 chiusa. Le tre pagine in `mockup/` sono la base dei
+template della fase 4 (fetta 9 di [piano-fase-4.md](../architettura/piano-fase-4.md)).

@@ -51,6 +51,10 @@ _Evitare_: gruppo, cartella, nodo intermedio
 Freccia che l'utente traccia da una notizia a un'altra dello stesso Grafo, con un'etichetta breve facoltativa. È distinta dall'appartenenza a una Sezione, che nella visualizzazione a nodi si disegna come freccia tratteggiata.
 _Evitare_: arco, relazione, link
 
+**Nota**:
+Testo formattato che l'utente scrive su una Notizia; una sola per notizia, la stessa nel Grafo e nella pagina della notizia. Si cancella con la notizia.
+_Evitare_: commento, annotazione, appunto
+
 **Cuore**:
 Segno che l'utente mette su una notizia che gli è interessata. Una notizia con il cuore entra nell'Archivio e contribuisce al Raffinamento degli Interessi.
 _Evitare_: preferito, stella, mi piace, like

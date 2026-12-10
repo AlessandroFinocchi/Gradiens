@@ -52,7 +52,8 @@
       </select>
     </form>
   </header>
-  {# Sul telefono il pannello sta sopra l'elenco e parte chiuso (app.js). #}
+  {# Sul telefono il pannello sta sopra l'elenco e parte chiuso (app.js). A schermo largo resta fermo sotto la testata
+     mentre l'elenco scorre, e scorre per conto suo se è più alto dello schermo (decisione 75). #}
   <details class="pannello-filtri" id="pannello-filtri" open>
     <summary>Fonti e interessi</summary>
     {# Solo le fonti dei tipi selezionati: si aggiorna con l'elenco (hx-select-oob). #}

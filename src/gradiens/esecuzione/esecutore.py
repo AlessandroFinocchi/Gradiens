@@ -284,7 +284,7 @@ class Esecutore:
 
             await in_parallelo(elabora(c) for c in passate)
             await self._argomenti(s, elaborazione, imp.modello_elaborazione, m)
-            await self._proposte(s, elaborazione, imp.modello_elaborazione, imp.soglia, m)
+            await self._proposte(s, elaborazione, imp.modello_elaborazione, m)
 
     async def _prova_se_cambiato(
         self, s: Session, m: Metriche, provider: Provider, modello: str, versione: str, sistema: str
@@ -360,45 +360,31 @@ class Esecutore:
             s.commit()
             self.avanzamento.fatti += 1
 
-    async def _proposte(self, s: Session, elaborazione: Provider, modello: str, soglia: int, m: Metriche) -> None:
-        """INT-04, INT-06: proposte dai cuori nuovi. Se Claude non risponde si riprova alla prossima esecuzione."""
-        compiti = [
-            (
-                prompt.sistema_raffinamento(i),
-                prompt.messaggio_proposta(notizie_[: proposte.MASSIMO_NOTIZIE]),
-                prompt.SCHEMA_RAFFINAMENTO,
-                lambda dati, i=i, n=len(notizie_): proposte.registra_raffinamento(  # noqa: B008 (valori fissati alla creazione della lambda)
-                    s, i, str(dati.get("raffinamento", "")), n
-                ),
+    async def _proposte(self, s: Session, elaborazione: Provider, modello: str, m: Metriche) -> None:
+        """INT-06: proposta di un interesse nuovo dai cuori nuovi. Se Claude non risponde si riprova alla prossima
+        esecuzione."""
+        cuori = proposte.per_interesse_nuovo(s)
+        self._fase("proposte", 1 if cuori else 0)
+        if not cuori:
+            return
+        try:
+            risposta = await chiedi(
+                elaborazione,
+                sistema=prompt.sistema_nuovo_interesse(interessi.elenca(s)),
+                schema=prompt.SCHEMA_NUOVO_INTERESSE,
+                modello=modello,
+                messaggio=prompt.messaggio_nuovo_interesse(cuori[: proposte.MASSIMO_NOTIZIE]),
             )
-            for i, notizie_ in proposte.da_raffinare(s, soglia)
-        ]
-        if cuori := proposte.per_interesse_nuovo(s):
-            compiti.append(
-                (
-                    prompt.sistema_nuovo_interesse(interessi.elenca(s)),
-                    prompt.messaggio_nuovo_interesse(cuori[: proposte.MASSIMO_NOTIZIE]),
-                    prompt.SCHEMA_NUOVO_INTERESSE,
-                    lambda dati, n=len(cuori): proposte.registra_interesse(  # noqa: B008 (valore fissato alla creazione della lambda)
-                        s, str(dati.get("nome", "")), str(dati.get("descrizione", "")), n
-                    ),
-                )
-            )
-        self._fase("proposte", len(compiti))
-        for sistema, messaggio, schema, registra in compiti:
-            try:
-                risposta = await chiedi(
-                    elaborazione, sistema=sistema, schema=schema, modello=modello, messaggio=messaggio
-                )
-                registra(risposta.dati)
-            except ErroreBloccante:
-                raise
-            except Exception as errore:  # una proposta mancata non fa fallire l'esecuzione
-                s.rollback()
-                log.warning("Proposta non generata: %s", errore)
-                continue
-            m.conta_token("elaborazione", risposta)
-            self.avanzamento.fatti += 1
+            dati = risposta.dati
+            proposte.registra_interesse(s, str(dati.get("nome", "")), str(dati.get("descrizione", "")), len(cuori))
+        except ErroreBloccante:
+            raise
+        except Exception as errore:  # una proposta mancata non fa fallire l'esecuzione
+            s.rollback()
+            log.warning("Proposta non generata: %s", errore)
+            return
+        m.conta_token("elaborazione", risposta)
+        self.avanzamento.fatti += 1
 
     async def _completa(self, client: httpx.AsyncClient, c: Candidata) -> Candidata:
         fonte = self._fonti.get(FONTE_DI_TIPO[c.tipo])

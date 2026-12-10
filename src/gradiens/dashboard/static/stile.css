@@ -208,10 +208,6 @@ summary.interesse-testa::-webkit-details-marker { display: none; }
 .interesse[open] .freccia { transform: rotate(180deg); }
 .azioni-interesse { display: flex; justify-content: space-between; margin-top: 10px; }
 .etichetta-campo { display: block; font-size: 12.5px; color: var(--tenue); margin: 12px 0 4px; }
-.confronto { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
-.confronto > div { background: var(--pannello); border: 1px solid var(--bordo); border-radius: 8px; padding: 10px 12px; font-size: 13.5px; }
-.confronto .etichetta-campo { margin-top: 0; }
-.confronto .nuovo { border-color: var(--accento-testo); }
 
 /* Interruttore */
 .interruttore { appearance: none; width: 40px; height: 22px; border-radius: 999px; background: var(--selezione); position: relative; cursor: pointer; transition: background .15s; flex: none; margin: 0; }
@@ -431,7 +427,6 @@ tbody tr.cliccabile a { text-decoration: none; }
   .sezione-voce { width: auto; white-space: nowrap; }
   .sezione-contenuto { padding: 16px; }
   .riga { flex-wrap: wrap; gap: 10px; }
-  .confronto { grid-template-columns: 1fr; }
   .barra-riga { grid-template-columns: 1fr 34px; }
   .barra-riga .barra { grid-column: 1 / -1; grid-row: 2; }
   .griglia-home { grid-template-columns: 1fr; }
@@ -459,6 +454,14 @@ dialog.finestra::backdrop { background: var(--velo); }
 .chip:has(input:checked) { background: var(--accento-tenue); color: var(--accento-testo); border-color: transparent; font-weight: 600; }
 .chip:has(input:focus-visible) { outline: 2px solid var(--accento-testo); outline-offset: 2px; }
 .avanzamento-esecuzione { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; font-size: 13.5px; color: var(--tenue); }
+/* Home: fonti da raccogliere come gruppo di icone accanto al bottone, staccato da lui. */
+.avvia-esecuzione { display: flex; align-items: center; gap: 14px; }
+.scelta-fonti { display: flex; padding: 2px; gap: 2px; border: 1px solid var(--bordo); border-radius: 10px; background: var(--pannello); }
+.scelta-fonti label { display: grid; place-items: center; width: 30px; height: 28px; border-radius: 7px; color: var(--tenue); cursor: pointer; opacity: .55; transition: background .15s, opacity .15s; }
+.scelta-fonti label:hover { background: var(--hover); opacity: 1; }
+.scelta-fonti label:has(input:checked) { background: var(--accento-tenue); color: var(--accento-testo); opacity: 1; }
+.scelta-fonti label:has(input:focus-visible) { outline: 2px solid var(--accento-testo); outline-offset: 1px; }
+.scelta-fonti .icona { width: 16px; height: 16px; }
 .sezione-contenuto .errore-riquadro { margin-top: 0; }
 
 /* ---------- Dashboard: profilo dei siti ---------- */
@@ -486,14 +489,8 @@ dialog.finestra::backdrop { background: var(--velo); }
 .esito.ok { color: var(--ok); }
 .chat-trovata { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--bg); border-radius: 10px; padding: 10px 12px; margin-top: 8px; }
 
-/* Proposte di raffinamento e di nuovi interessi (INT-04, INT-06) */
+/* Proposta di un nuovo interesse (INT-06) */
 .azioni-proposta { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: flex-start; }
-.modifica-proposta summary { list-style: none; }
-.modifica-proposta summary::-webkit-details-marker { display: none; }
-.modifica-proposta[open] { flex-basis: 100%; order: 3; }
-.modifica-proposta form { margin-top: 8px; display: grid; gap: 8px; justify-items: start; }
-.modifica-proposta textarea { width: 100%; }
-.confronto mark { background: var(--accento-tenue); color: inherit; border-radius: 3px; padding: 0 2px; }
 pre.comando { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: var(--hover); padding: 10px 12px; border-radius: 8px; white-space: pre-wrap; word-break: break-all; user-select: all; margin-top: 6px; }
 form:has(input[name="automatica"]:not(:checked)) .solo-se-automatica { display: none; }
 .filtri .cerca { width: 190px; flex: 0 1 190px; }
@@ -505,8 +502,10 @@ form:has(input[name="automatica"]:not(:checked)) .solo-se-automatica { display: 
    del pannello, così l'elenco resta largo come prima. */
 .pagina.con-pannello { max-width: 1500px; display: grid; grid-template-columns: minmax(0, 1fr) 260px; grid-template-areas: "testata testata" "elenco pannello"; align-items: start; }
 .con-pannello > .testata { grid-area: testata; }
-.con-pannello > #elenco { grid-area: elenco; min-width: 0; }
-.pannello-filtri { grid-area: pannello; align-self: stretch; padding: 18px 20px; border-left: 1px solid var(--bordo); }
+/* Il pannello resta fermo sotto la testata, ferma anche lei, la cui altezza cambia quando i filtri vanno a capo
+   (app.js); il bordo sta sull'elenco, allungato fino in fondo alla riga anche con poche notizie. */
+.con-pannello > #elenco { grid-area: elenco; min-width: 0; align-self: stretch; border-right: 1px solid var(--bordo); }
+.pannello-filtri { grid-area: pannello; padding: 18px 20px; position: sticky; top: var(--altezza-testata, 0px); max-height: calc(100vh - var(--altezza-testata, 0px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .pannello-filtri > summary { display: none; }
 .pannello-filtri fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .pannello-filtri legend { padding: 0; margin-bottom: 6px; font-family: var(--font-titoli); font-weight: 600; font-size: 15.5px; }
@@ -517,7 +516,8 @@ form:has(input[name="automatica"]:not(:checked)) .solo-se-automatica { display: 
 .casella span { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 1100px) {  /* stessa soglia di app.js */
   .pagina.con-pannello { grid-template-columns: minmax(0, 1fr); grid-template-areas: "testata" "pannello" "elenco"; }
-  .pannello-filtri { border-left: 0; border-bottom: 1px solid var(--bordo); padding: 10px 24px; }
+  .pannello-filtri { position: static; max-height: none; overflow: visible; border-bottom: 1px solid var(--bordo); padding: 10px 24px; }
+  .con-pannello > #elenco { border-right: 0; }
   .pannello-filtri > summary { display: list-item; cursor: pointer; color: var(--tenue); font-size: 13.5px; }
   .pannello-filtri[open] > summary { margin-bottom: 10px; }
 }

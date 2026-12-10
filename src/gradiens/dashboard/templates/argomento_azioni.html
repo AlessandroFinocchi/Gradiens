@@ -1,6 +1,8 @@
 {% from "icone.html" import icona with context %}
-{# Cuore a tutte le notizie, rinomina, unisci ed elimina (UI-09): pannelli nativi <details>, uguali nella Timeline e
-   nella pagina dell'argomento. Il cuore va a tutte se manca ad almeno una, altrimenti si toglie a tutte, con conferma. #}
+{# Cuore a tutte le notizie, rinomina, unisci ed elimina (UI-09), uguali nella Timeline e nella pagina dell'argomento.
+   Rinomina e unisci aprono pannelli nativi <details>; elimina agisce subito, senza conferma (decisione 76): le notizie
+   restano, perdono solo l'argomento. Il cuore va a tutte se manca ad almeno una, altrimenti si toglie a tutte, con
+   conferma. #}
 {% macro azioni_argomento(r, tutti) -%}
 {% set a = r.argomento %}
 {% set tutte = r.in_archivio == r.notizie %}
@@ -20,9 +22,7 @@
       <select class="selettore" name="destinazione" aria-label="Argomento di destinazione">{% for x in altri %}<option value="{{ x.id }}">{{ x.nome }}</option>{% endfor %}</select>
       <button class="bottone piccolo">Unisci</button></form></details>
   {% endif %}
-  <details><summary class="bottone-icona" title="Elimina" aria-label="Elimina l'argomento">{{ icona("cestino") }}</summary>
-    <form class="popover" hx-post="/argomenti/{{ a.id }}/elimina"><p>Le notizie restano, ma non appartengono più a nessun argomento.</p>
-      <button class="bottone piccolo">Elimina l'argomento</button></form></details>
+  <button type="button" class="bottone-icona" hx-post="/argomenti/{{ a.id }}/elimina" title="Elimina (le notizie restano)" aria-label="Elimina l'argomento">{{ icona("cestino") }}</button>
 </div>
 {%- endmacro %}
 

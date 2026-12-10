@@ -25,15 +25,11 @@ Descrizione salvata di come trovare gli articoli di un sito web: perimetro, feed
 _Evitare_: configurazione del sito, regole, adattatore
 
 **Interesse**:
-Qualcosa che interessa all'utente. È formato da un nome (usato nei filtri), una descrizione scritta dall'utente e un Raffinamento facoltativo; la descrizione e il raffinamento servono insieme al filtro LLM.
+Qualcosa che interessa all'utente. È formato da un nome (usato nei filtri) e da una descrizione scritta dall'utente, che serve al filtro LLM.
 _Evitare_: tema, categoria, tag
 
-**Raffinamento**:
-Testo associato a un Interesse e separato dalla sua descrizione, che precisa ciò che interessa all'utente sulla base delle notizie con il Cuore. L'utente lo può modificare o azzerare.
-_Evitare_: descrizione appresa, profilo
-
-**Proposta di raffinamento**:
-Un nuovo testo di Raffinamento, oppure un nuovo Interesse, generato dall'LLM aggregando le notizie con il Cuore. Entra in vigore solo se l'utente lo approva.
+**Proposta di nuovo interesse**:
+Un nuovo Interesse, con nome e descrizione, generato dall'LLM dalle notizie con il Cuore. Entra in vigore solo se l'utente lo approva. Il Raffinamento degli interessi è stato tolto il 10 dic 2026 (decisione 74).
 
 **Argomento**:
 Una storia precisa che si sviluppa nel tempo, come un singolo evento e la sua evoluzione (es. "Attacco ransomware alla ASL X", non "attacchi ransomware"). Raggruppa le notizie che ne seguono gli sviluppi e appare come timeline. Lo assegna l'LLM; fa eccezione il Tema.

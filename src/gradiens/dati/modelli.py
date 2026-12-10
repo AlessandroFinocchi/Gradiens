@@ -54,8 +54,6 @@ class Interesse(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     nome: Mapped[str] = mapped_column(String(80), unique=True)
     descrizione: Mapped[str] = mapped_column(Text)
-    raffinamento: Mapped[str | None] = mapped_column(Text)
-    ultima_proposta_il: Mapped[datetime | None]  # INT-04: contano i cuori messi dopo questa data
 
 
 class CanaleYoutube(Base):
@@ -164,19 +162,15 @@ class Pertinenza(Base):
 
 
 class Proposta(Base):
-    """Proposta dell'LLM da approvare (INT-04, INT-06): un raffinamento per un interesse, oppure,
-    senza interesse, un interesse nuovo con nome e descrizione."""
+    """Proposta dell'LLM da approvare (INT-06): un interesse nuovo con nome e descrizione."""
 
     __tablename__ = "proposte"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    interesse_id: Mapped[int | None] = mapped_column(ForeignKey("interessi.id", ondelete="CASCADE"))
-    testo: Mapped[str] = mapped_column(Text)  # raffinamento proposto, oppure descrizione del nuovo interesse
-    nome: Mapped[str | None] = mapped_column(String(80))  # solo per un interesse nuovo
+    testo: Mapped[str] = mapped_column(Text)  # descrizione del nuovo interesse
+    nome: Mapped[str | None] = mapped_column(String(80))
     notizie: Mapped[int]  # notizie con il cuore da cui nasce
     creata_il: Mapped[datetime]
-
-    interesse: Mapped[Interesse | None] = relationship()
 
 
 class NotiziaVista(Base):

@@ -64,9 +64,16 @@ function apriPannello() {
 }
 schermoStretto.addEventListener("change", apriPannello);
 
+// Altezza della testata ferma, per tenere il pannello di fonti e interessi subito sotto (decisione 75).
+const altezzaTestata = new ResizeObserver(([voce]) => {
+  document.documentElement.style.setProperty("--altezza-testata", `${voce.target.offsetHeight}px`);
+});
+
 // Indirizzo diretto a una sezione, es. /#impostazioni/aspetto (UI-10).
 document.addEventListener("DOMContentLoaded", () => {
   apriPannello();
+  const testata = document.querySelector(".con-pannello > .testata");
+  if (testata) altezzaTestata.observe(testata);
   const m = location.hash.match(/^#impostazioni\/([\w-]+)$/);
   if (m) htmx.ajax("GET", `/impostazioni/${m[1]}`, "#impostazioni");
 });

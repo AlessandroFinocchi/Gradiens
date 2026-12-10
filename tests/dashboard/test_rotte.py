@@ -130,7 +130,7 @@ def test_notizia_specifica_e_cuore(dati):
 def test_impostazioni_interessi(dati):
     finestra = dati.post("/impostazioni/interessi", data={"nome": "LLM", "descrizione": "modelli"}, headers=HTMX).text
     assert 'value="LLM"' in finestra
-    # Ogni interesse è compresso (solo il nome); descrizione e raffinamento si aprono dalla testa.
+    # Ogni interesse è compresso (solo il nome); la descrizione si apre dalla testa.
     assert finestra.count('<details class="interesse">') == 3 and "<summary" in finestra
     doppione = dati.post("/impostazioni/interessi", data={"nome": "LLM", "descrizione": "x"}, headers=HTMX).text
     assert "Esiste già un interesse" in doppione
@@ -138,11 +138,11 @@ def test_impostazioni_interessi(dati):
         id = next(i.id for i in interessi.elenca(s) if i.nome == "LLM")
     dati.post(
         f"/impostazioni/interessi/{id}",
-        data={"nome": "LLM e agenti", "descrizione": "modelli", "raffinamento": "soprattutto agenti"},
+        data={"nome": "LLM e agenti", "descrizione": "agenti"},
         headers=HTMX,
     )
     with dati.app.state.sessioni() as s:
-        assert [i.raffinamento for i in interessi.elenca(s) if i.nome == "LLM e agenti"] == ["soprattutto agenti"]
+        assert [i.descrizione for i in interessi.elenca(s) if i.nome == "LLM e agenti"] == ["agenti"]
     assert dati.post("/impostazioni/interessi/9999/elimina", headers=HTMX).status_code == 404
 
 
@@ -435,25 +435,18 @@ def test_riassunto_dell_evoluzione_su_richiesta(dati, monkeypatch):
     assert dati.post("/argomenti/9999/evoluzione", headers=HTMX).status_code == 404
 
 
-def test_proposta_di_raffinamento_nelle_impostazioni(dati):
+def test_proposta_di_nuovo_interesse_nelle_impostazioni(dati):
     with dati.app.state.sessioni() as s:
-        sic = next(i for i in interessi.elenca(s) if i.nome == "Sicurezza")
-        sic.raffinamento = "Ransomware."
-        s.commit()
-        proposte.registra_raffinamento(s, sic, "Ransomware <b>nella</b> sanità.", 4)
+        proposte.registra_interesse(s, "Nuoto", "Allenamento in piscina.", 4)
         id = proposte.pendenti(s)[0].id
     finestra = dati.get("/impostazioni/interessi", headers=HTMX).text
-    assert "Proposta di raffinamento, da 4 notizie con il cuore" in finestra
-    assert "<mark>&lt;b&gt;nella&lt;/b&gt; sanità.</mark>" in finestra  # parole nuove evidenziate, testo escapato
-    assert 'title="Sicurezza: proposta di raffinamento"' in finestra  # segnale sulla sezione
-    assert "Proposta di raffinamento" in dati.get("/").text  # avviso nella Home
+    assert "Proposta di nuovo interesse, da 4 notizie con il cuore" in finestra
+    assert 'title="Proposta di un nuovo interesse: Nuoto"' in finestra  # segnale sulla sezione
+    assert "Proposta di un nuovo interesse" in dati.get("/").text  # avviso nella Home
     approvata = dati.post(f"/impostazioni/proposte/{id}/approva", headers=HTMX).text
-    assert "Proposta di raffinamento, da" not in approvata
+    assert "Proposta di nuovo interesse" not in approvata
     with dati.app.state.sessioni() as s:
-        assert (
-            next(i for i in interessi.elenca(s) if i.nome == "Sicurezza").raffinamento
-            == "Ransomware <b>nella</b> sanità."
-        )
+        assert "Corsa" in [i.nome for i in interessi.elenca(s)]
 
 
 def test_avanzamento_dell_esecuzione(dati):

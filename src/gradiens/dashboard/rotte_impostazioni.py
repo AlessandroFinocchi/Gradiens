@@ -74,12 +74,7 @@ def dati_sezione(request: Request, s: Session, sezione: str) -> dict:
             "COMANDI": COMANDI,
         }
     if sezione == "interessi":
-        pendenti = proposte.pendenti(s)  # INT-04, INT-06
-        return {
-            "interessi": interessi.elenca(s),
-            "proposte": {p.interesse_id: p for p in pendenti if p.interesse_id is not None},
-            "proposta_nuova": next((p for p in pendenti if p.interesse_id is None), None),
-        }
+        return {"interessi": interessi.elenca(s), "proposta_nuova": next(iter(proposte.pendenti(s)), None)}  # INT-06
     if sezione == "canali-youtube":
         return {"canali": impostazioni.canali_youtube(s)}
     if sezione == "siti":
@@ -153,10 +148,8 @@ def aggiungi_interesse(request: Request, s: Sessione, nome: Testo, descrizione: 
 
 
 @router.post("/interessi/{id}", response_class=HTMLResponse)
-def modifica_interesse(
-    request: Request, s: Sessione, id: int, nome: Testo, descrizione: Testo, raffinamento: Annotated[str, Form()] = ""
-):
-    return _esegui(request, s, "interessi", lambda: interessi.modifica(s, id, nome, descrizione, raffinamento))
+def modifica_interesse(request: Request, s: Sessione, id: int, nome: Testo, descrizione: Testo):
+    return _esegui(request, s, "interessi", lambda: interessi.modifica(s, id, nome, descrizione))
 
 
 @router.post("/interessi/{id}/elimina", response_class=HTMLResponse, dependencies=[SoloDalPc])

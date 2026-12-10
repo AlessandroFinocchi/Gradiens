@@ -682,8 +682,8 @@ def test_nuovo_argomento_con_il_nome_di_uno_esistente_non_crea_doppioni(sessioni
         assert len(s.scalars(select(Argomento)).one().notizie) == 2
 
 
-def test_proposta_di_raffinamento_a_fine_esecuzione(sessioni):
-    """INT-04: 3 cuori nuovi su notizie pertinenti, e alla fine dell'esecuzione c'è una proposta."""
+def test_proposta_di_nuovo_interesse_a_fine_esecuzione(sessioni):
+    """INT-06: 3 cuori nuovi, e alla fine dell'esecuzione c'è una proposta di interesse nuovo."""
     with sessioni() as s:
         for nome in ("a", "b", "c"):
             s.add(
@@ -703,19 +703,16 @@ def test_proposta_di_raffinamento_a_fine_esecuzione(sessioni):
         s.commit()
 
     def con_proposta(sistema, messaggio, schema):
-        if schema is prompt.SCHEMA_RAFFINAMENTO:
-            assert "attacchi informatici" in sistema  # descrizione dell'utente, da non cambiare
-            return {"raffinamento": "Soprattutto ransomware nella sanità."}
-        if schema is prompt.SCHEMA_NUOVO_INTERESSE:  # INT-06: gli stessi cuori, con i punteggi per interesse
-            assert '"punteggi": {"' in messaggio and ": 90}" in messaggio
-            return {"nome": "", "descrizione": ""}  # tutto già coperto: nessun interesse nuovo
+        if schema is prompt.SCHEMA_NUOVO_INTERESSE:  # i cuori, con i punteggi per interesse
+            assert "attacchi informatici" in sistema and '"punteggi": {"' in messaggio and ": 90}" in messaggio
+            return {"nome": "Sanità", "descrizione": "Attacchi agli ospedali."}
         return risponditore(sistema, messaggio, schema)
 
     esecuzione, _, _, _ = esegui(sessioni, raccolta(candidata("sicurezza-alta")), provider=Finto(con_proposta))
     assert esecuzione.stato == "completata"
     with sessioni() as s:
         [p] = s.scalars(select(Proposta)).all()
-        assert (p.interesse_id, p.testo, p.notizie) == (1, "Soprattutto ransomware nella sanità.", 3)
+        assert (p.nome, p.testo, p.notizie) == ("Sanità", "Attacchi agli ospedali.", 3)
 
 
 def test_senza_claude_code_collegato_l_esecuzione_non_parte(sessioni):

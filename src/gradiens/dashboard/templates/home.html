@@ -71,7 +71,7 @@
           {% for p in proposte %}
           <li><a href="#" hx-get="/impostazioni/interessi" hx-target="#impostazioni">
             <span class="segnale novita"></span>
-            <span><strong>{{ "Proposta di raffinamento" if p.interesse else "Proposta di un nuovo interesse" }}</strong><br><span class="descrizione">{{ p.interesse.nome if p.interesse else p.nome }} · da {{ p.notizie }} notizie con il cuore</span></span></a></li>
+            <span><strong>Proposta di un nuovo interesse</strong><br><span class="descrizione">{{ p.nome }} · da {{ p.notizie }} notizie con il cuore</span></span></a></li>
           {% endfor %}
           {% for sito in siti_in_errore %}
           <li><a href="#" hx-get="/impostazioni/siti" hx-target="#impostazioni">

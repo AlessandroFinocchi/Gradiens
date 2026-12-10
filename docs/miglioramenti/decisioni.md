@@ -364,3 +364,23 @@ qui nella rilettura finale del 17 novembre 2026, senza cambiarle.
     fuori casa la soglia 0 non si imposta, come un tetto non si alza (decisione 56): fa valutare tutte le notizie
     della fonte. Senza pre-filtro salta anche l'esclusione dei contenuti sponsorizzati (`WEB-23`), che il
     pre-filtro decide; quella dei contenuti a pagamento resta.
+74. **Via il raffinamento degli interessi** (10 dic 2026, richiesta dell'utente; toglie `INT-04`, `INT-05`, `ACC-06`,
+    cambia `INT-01`, `INT-07`, `UI-02`, `UI-05`, `UI-10`, `UI-12`): l'utente scartava sempre le proposte. Tolti la
+    proposta a fine esecuzione, il campo "Raffinamento" degli interessi, il confronto con le parole nuove evidenziate
+    e il raffinamento nel prompt del filtro. La migrazione 0020 toglie le colonne `raffinamento` e
+    `ultima_proposta_il` degli interessi e `interesse_id` delle proposte, e cancella le proposte di raffinamento in
+    sospeso; nel database vero i raffinamenti erano tutti vuoti, quindi il filtro non cambia. Resta la proposta di un
+    interesse nuovo (`INT-06`), che usa la stessa tabella `proposte`.
+75. **Pannello di fonti e interessi sempre a schermo, fonti della Home a icone** (10 dic 2026, richiesta
+    dell'utente; cambia `UI-02`, `UI-06`): scorrendo le pagine di notizie il pannello a destra restava in cima alla
+    pagina. Ora è fermo subito sotto la testata, ferma anche lei; se le caselle non entrano nell'altezza dello
+    schermo il pannello scorre per conto suo, senza trascinare la pagina. L'altezza della testata cambia quando i
+    filtri vanno a capo e la legge `app.js`; il bordo tra elenco e pannello sta ora sull'elenco. Scelto tra due
+    proposte (l'altra aggiungeva sezioni chiudibili); scartata la testata, che con tutte le fonti sarebbe troppo
+    alta. Nella Home le tre fonti da raccogliere non sono più gettoni con il nome attaccati al bottone ma un gruppo
+    di interruttori con la sola icona, staccato dal bottone; il nome resta nel suggerimento e per i lettori di
+    schermo.
+76. **Eliminare un argomento senza conferma** (10 dic 2026, richiesta dell'utente; cambia `UI-09`): il cestino
+    nella Timeline e nella pagina dell'argomento elimina subito, senza il riquadro di conferma. Le notizie restano,
+    senza argomento. *Rischio accettato*: un clic sbagliato non si annulla; un tema eliminato per errore si ricrea
+    con "Nuovo tema" e le notizie si riportano dentro con "Unisci".

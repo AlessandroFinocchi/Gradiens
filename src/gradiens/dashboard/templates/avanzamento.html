@@ -21,9 +21,10 @@
   {% endif %}
   <form class="avvia-esecuzione" hx-post="/esecuzione{{ dove }}" hx-target="#avanzamento" hx-swap="outerHTML">
     {% if not sezione %}
-    <div class="gruppo" role="group" aria-label="Fonti da raccogliere">
+    {# Solo l'icona: il nome della fonte è nel suggerimento e per i lettori di schermo. #}
+    <div class="scelta-fonti" role="group" aria-label="Fonti da raccogliere">
       {% for nome, (simbolo, etichetta) in FONTI.items() %}
-      <label class="chip"><input class="nascosto" type="checkbox" name="fonte" value="{{ nome }}" checked>{{ icona(simbolo) }}{{ etichetta }}</label>
+      <label title="{{ etichetta }}"><input class="nascosto" type="checkbox" name="fonte" value="{{ nome }}" aria-label="{{ etichetta }}" checked>{{ icona(simbolo) }}</label>
       {% endfor %}
     </div>
     {% endif %}

@@ -27,8 +27,8 @@ def _spazi(testo: str) -> str:
 
 
 def interpreta(atom: str, categorie: list[str]) -> list[Candidata]:
-    """Notizie candidate da una risposta Atom dell'API di arXiv. La fonte è la categoria seguita che ha
-    fatto trovare il paper: quella primaria può essere un'altra, se il paper è anche nelle seguite (ARX-01)."""
+    """Notizie candidate da una risposta Atom dell'API di arXiv. La fonte è la categoria primaria se è tra
+    le seguite, altrimenti la prima seguita; le altre seguite del paper vanno in `altre_categorie` (ARX-01)."""
     candidate = []
     for voce in feedparser.parse(atom).entries:
         if "published_parsed" not in voce or not voce.get("id"):
@@ -38,9 +38,8 @@ def interpreta(atom: str, categorie: list[str]) -> list[Candidata]:
             continue
         abstract = _spazi(voce.get("summary", ""))
         primaria = voce.get("arxiv_primary_category", {}).get("term", "arXiv")
-        categoria = next(
-            (c for c in [primaria, *(tag.term for tag in voce.get("tags", []))] if c in categorie), primaria
-        )
+        tutte = dict.fromkeys([primaria, *(tag.term for tag in voce.get("tags", []))])  # senza doppioni, in ordine
+        categoria, *altre = [c for c in tutte if c in categorie] or [primaria]
         candidate.append(
             Candidata(
                 tipo="arxiv",
@@ -50,6 +49,7 @@ def interpreta(atom: str, categorie: list[str]) -> list[Candidata]:
                 sommario=abstract,
                 contenuto=abstract,
                 pubblicata_il=datetime.fromtimestamp(calendar.timegm(voce.published_parsed), UTC).replace(tzinfo=None),
+                altre_categorie=altre,
             )
         )
     return candidate

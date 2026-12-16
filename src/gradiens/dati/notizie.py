@@ -45,28 +45,43 @@ class Filtri:
     crescente: bool = False
 
 
-def soglie_fonti(sessione: Session) -> dict[tuple[str, str], int]:
-    """ESE-06, decisione 73: (gruppo, fonte come la scrive la notizia) -> soglia propria della fonte, per le sole
-    fonti che ne hanno una. I siti si riconoscono dal dominio, come nelle notizie (`Profilo.dominio`)."""
-    soglie = {("arxiv", c.codice): c.soglia for c in sessione.scalars(select(CategoriaArxiv))}
-    soglie |= {("youtube", c.nome): c.soglia for c in sessione.scalars(select(CanaleYoutube))}
+def soglie_fonti(sessione: Session, generale: int) -> dict[tuple[str, str], int]:
+    """ESE-06, decisione 73: (gruppo, fonte come la scrive la notizia) -> soglia, per le fonti che ne hanno una
+    propria e per tutte le categorie arXiv: un paper in più categorie prende la più bassa, e tra queste conta anche
+    la generale di una categoria senza soglia (decisione 77). I siti si riconoscono dal dominio, come nelle notizie
+    (`Profilo.dominio`)."""
+    soglie = {
+        ("arxiv", c.codice): generale if c.soglia is None else c.soglia
+        for c in sessione.scalars(select(CategoriaArxiv))
+    }
+    canali = select(CanaleYoutube).where(CanaleYoutube.soglia.is_not(None))
+    soglie |= {("youtube", c.nome): c.soglia for c in sessione.scalars(canali)}
     for sito in sessione.scalars(select(Sito).where(Sito.soglia.is_not(None))):
         chiave = ("siti", urlsplit(sito.url).netloc.lower().removeprefix("www."))
         # shortcut: due siti dello stesso dominio (es. /blog e /news) non si distinguono: per entrambi vale la
         # più bassa tra quelle impostate. Per pochi siti seguiti basta.
         soglie[chiave] = min(sito.soglia, soglie.get(chiave, sito.soglia))
-    return {chiave: soglia for chiave, soglia in soglie.items() if soglia is not None}
+    return soglie
 
 
-def soglia_di(soglie: dict[tuple[str, str], int], generale: int, tipo: str, fonte: str) -> int:
-    return soglie.get((FONTE_DI_TIPO[tipo], fonte), generale)
+def soglia_di(soglie: dict[tuple[str, str], int], generale: int, tipo: str, fonti: list[str]) -> int:
+    """La soglia di una notizia appena trovata; `_soglia_sql` fa lo stesso per quelle salvate."""
+    chiavi = [(FONTE_DI_TIPO[tipo], fonte) for fonte in fonti]
+    return min((soglie[chiave] for chiave in chiavi if chiave in soglie), default=generale)
+
+
+def _della_fonte(fonte: str):
+    """La notizia è di questa fonte; un paper è di ognuna delle sue categorie seguite (ARX-01)."""
+    categorie = " " + Notizia.altre_categorie + " "  # con gli spazi attorno "cs.A" non trova "cs.AI"
+    return or_(Notizia.fonte == fonte, categorie.contains(f" {fonte} ", autoescape=True))
 
 
 def _soglia_sql(sessione: Session, generale: int):
-    """La soglia di ogni notizia nella query: quella della sua fonte, se ne ha una, altrimenti la generale."""
+    """La soglia di ogni notizia nella query: quella della sua fonte, se ne ha una, altrimenti la generale. CASE si
+    ferma alla prima condizione vera: in ordine di soglia, un paper in più categorie prende la più bassa."""
     casi = [
-        (and_(Notizia.tipo.in_(TIPI_DEL_GRUPPO[gruppo]), Notizia.fonte == fonte), soglia)
-        for (gruppo, fonte), soglia in soglie_fonti(sessione).items()
+        (and_(Notizia.tipo.in_(TIPI_DEL_GRUPPO[gruppo]), _della_fonte(fonte)), soglia)
+        for (gruppo, fonte), soglia in sorted(soglie_fonti(sessione, generale).items(), key=lambda voce: voce[1])
     ]
     return case(*casi, else_=generale) if casi else generale
 
@@ -96,7 +111,7 @@ def elenca(sessione: Session, filtri: Filtri, soglia: int) -> list[Notizia]:
     if filtri.tipi:
         query = query.where(Notizia.tipo.in_([t for t in filtri.tipi if t in TIPI_NOTIZIA]))
     if filtri.fonti:
-        query = query.where(Notizia.fonte.in_(filtri.fonti))
+        query = query.where(or_(*(_della_fonte(f) for f in filtri.fonti)))
     if filtri.giorni:
         query = query.where(Notizia.pubblicata_il >= adesso() - timedelta(days=filtri.giorni))
     if filtri.solo_cuore:
@@ -108,7 +123,13 @@ def elenca(sessione: Session, filtri: Filtri, soglia: int) -> list[Notizia]:
             or_(
                 *(
                     campo.icontains(parola, autoescape=True)
-                    for campo in (Notizia.titolo, Notizia.titolo_it, Notizia.riassunto, Notizia.fonte)
+                    for campo in (
+                        Notizia.titolo,
+                        Notizia.titolo_it,
+                        Notizia.riassunto,
+                        Notizia.fonte,
+                        Notizia.altre_categorie,
+                    )
                 )
             )
         )
@@ -133,20 +154,25 @@ def in_evidenza(
     return gruppi
 
 
-def nome_fonte(tipo: str, fonte: str, nomi_categorie: dict[str, str]) -> str:
-    """Nome mostrato di una fonte: per arXiv quello dato alla categoria nelle Impostazioni, se c'è (ARX-01)."""
-    return nomi_categorie.get(fonte, fonte) if tipo == "arxiv" else fonte
+def nome_fonte(n: Notizia, nomi_categorie: dict[str, str]) -> str:
+    """Fonte mostrata di una notizia. Per un paper tutte le sue categorie seguite, ognuna con il nome dato nelle
+    Impostazioni, se c'è (ARX-01)."""
+    return ", ".join(nomi_categorie.get(f, f) for f in n.fonti) if n.tipo == "arxiv" else n.fonte
 
 
 def fonti(sessione: Session, tipi: list[str], nomi_categorie: dict[str, str], archivio: bool = False) -> dict[str, str]:
     """Fonti delle notizie dei tipi scelti (tutti se `tipi` è vuoto), come {valore: nome mostrato}.
     Per l'Archivio solo quelle delle notizie con il cuore."""
-    query = select(Notizia.tipo, Notizia.fonte).distinct()
+    query = select(Notizia.tipo, Notizia.fonte, Notizia.altre_categorie).distinct()
     if tipi:
         query = query.where(Notizia.tipo.in_(tipi))
     if archivio:
         query = query.where(Notizia.cuore)
-    nomi = {fonte: nome_fonte(tipo, fonte, nomi_categorie) for tipo, fonte in sessione.execute(query)}
+    nomi = {
+        f: nomi_categorie.get(f, f) if tipo == "arxiv" else f
+        for tipo, fonte, altre in sessione.execute(query)
+        for f in (fonte, *(altre or "").split())
+    }
     return dict(sorted(nomi.items(), key=lambda voce: voce[1].casefold()))
 
 

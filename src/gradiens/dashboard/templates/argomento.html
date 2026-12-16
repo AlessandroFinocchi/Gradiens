@@ -31,7 +31,7 @@
     <li{% if loop.first %} class="recente"{% endif %}>
       <span class="quando">{{ n.pubblicata_il|data_breve_giorno }}</span><span class="asse"></span>
       <div class="voce-tempo"><a href="/notizie/{{ n.id }}">{{ n.titolo_it or n.titolo }}</a>
-        <div class="n-meta">{{ icona(TIPI[n.tipo][0]) }}<span>{{ TIPI[n.tipo][1] }}</span>·<span>{{ nome_fonte(n.tipo, n.fonte, nomi_categorie) }}</span>
+        <div class="n-meta">{{ icona(TIPI[n.tipo][0]) }}<span>{{ TIPI[n.tipo][1] }}</span>·<span>{{ nome_fonte(n, nomi_categorie) }}</span>
           {% if r.nuove and n.esecuzione_id == ultima_id %}<span class="stato">nuova</span>{% endif %}
           {% if n.cuore %}<span class="in-archivio">{{ icona("cuore") }}in archivio</span>{% endif %}</div></div>
     </li>

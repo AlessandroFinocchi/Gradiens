@@ -208,8 +208,10 @@ class Esecutore:
                     stato["nuove"] = per_fonte[(nome, stato["fonte"])]
 
             # Decisione 73: le fonti con soglia 0 saltano il pre-filtro, così arrivano tutte le loro notizie.
-            soglie = notizie.soglie_fonti(s)
-            soglia = {c.url: notizie.soglia_di(soglie, imp.soglia, c.tipo, c.fonte) for c in nuove}
+            soglie = notizie.soglie_fonti(s, imp.soglia)
+            soglia = {
+                c.url: notizie.soglia_di(soglie, imp.soglia, c.tipo, [c.fonte, *c.altre_categorie]) for c in nuove
+            }
             tutte = [c for c in nuove if soglia[c.url] == 0]
             passate, non_prefiltrati = await prefiltra(
                 s,
@@ -420,6 +422,7 @@ class Esecutore:
                 tipo=c.tipo,
                 url=c.url,
                 fonte=c.fonte,
+                altre_categorie=" ".join(c.altre_categorie) or None,
                 titolo=c.titolo,
                 titolo_it=titolo_it if titolo_it and titolo_it != c.titolo else None,
                 sommario=c.sommario,

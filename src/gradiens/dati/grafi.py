@@ -408,7 +408,12 @@ def cerca(sessione: Session, id: int, testo: str) -> list[Notizia]:
     query = select(Notizia).where(Notizia.id.not_in(presenti))
     for parola in testo.split():
         query = query.where(
-            or_(*(c.icontains(parola, autoescape=True) for c in (Notizia.titolo, Notizia.titolo_it, Notizia.fonte)))
+            or_(
+                *(
+                    c.icontains(parola, autoescape=True)
+                    for c in (Notizia.titolo, Notizia.titolo_it, Notizia.fonte, Notizia.altre_categorie)
+                )
+            )
         )
     return list(sessione.scalars(query.order_by(Notizia.pubblicata_il.desc()).limit(CERCATE)))
 

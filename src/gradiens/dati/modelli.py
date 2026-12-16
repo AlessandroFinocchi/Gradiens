@@ -110,6 +110,8 @@ class Notizia(Base):
     tipo: Mapped[str] = mapped_column(String(6))
     url: Mapped[str] = mapped_column(String(1000), unique=True)
     fonte: Mapped[str] = mapped_column(String(200))
+    # ARX-01: le altre categorie seguite di un paper, oltre a `fonte`, separate da uno spazio
+    altre_categorie: Mapped[str | None] = mapped_column(Text)
     titolo: Mapped[str] = mapped_column(Text)  # titolo originale
     titolo_it: Mapped[str | None] = mapped_column(Text)  # solo se l'originale non è in italiano
     sommario: Mapped[str | None] = mapped_column(Text)  # es. l'abstract di arXiv (ARX-04)
@@ -131,6 +133,11 @@ class Notizia(Base):
     pertinenze: Mapped[list[Pertinenza]] = relationship(
         back_populates="notizia", cascade="all, delete-orphan", order_by="Pertinenza.punteggio.desc()"
     )
+
+    @property
+    def fonti(self) -> list[str]:
+        """La fonte e, per un paper, tutte le sue categorie seguite (ARX-01)."""
+        return [self.fonte, *(self.altre_categorie or "").split()]
 
 
 class Argomento(Base):

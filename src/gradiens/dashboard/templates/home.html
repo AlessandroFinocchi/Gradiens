@@ -100,7 +100,7 @@
               {% for n in elenco %}
               {% set migliore = n.pertinenze[0] %}
               <li><a href="/notizie/{{ n.id }}">{{ n.titolo_it or n.titolo }}</a>
-                <div class="riga-info"><span>{{ nome_fonte(n.tipo, n.fonte, nomi_categorie) }}{% if gruppo == "youtube" %} · {{ n.tipo }}{% endif %}</span><span class="punteggio{% if migliore.punteggio >= 80 %} alto{% endif %}">{{ migliore.interesse.nome }} <b>{{ migliore.punteggio }}</b></span></div></li>
+                <div class="riga-info"><span>{{ nome_fonte(n, nomi_categorie) }}{% if gruppo == "youtube" %} · {{ n.tipo }}{% endif %}</span><span class="punteggio{% if migliore.punteggio >= 80 %} alto{% endif %}">{{ migliore.interesse.nome }} <b>{{ migliore.punteggio }}</b></span></div></li>
               {% endfor %}
             </ol>
             {% endif %}

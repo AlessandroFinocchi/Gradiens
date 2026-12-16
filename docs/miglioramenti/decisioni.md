@@ -384,3 +384,14 @@ qui nella rilettura finale del 17 novembre 2026, senza cambiarle.
     nella Timeline e nella pagina dell'argomento elimina subito, senza il riquadro di conferma. Le notizie restano,
     senza argomento. *Rischio accettato*: un clic sbagliato non si annulla; un tema eliminato per errore si ricrea
     con "Nuovo tema" e le notizie si riportano dentro con "Unisci".
+77. **Un paper in tutte le sue categorie** (16 dic 2026, richiesta dell'utente; cambia `ARX-01`, `ESE-06`): di un
+    paper si salvava una sola categoria, la primaria se seguita o la prima seguita, quindi filtrando per `cs.MA`
+    mancavano i paper finiti sotto `cs.AI`. Ora si salvano tutte quelle seguite: la prima resta in `notizie.fonte`,
+    le altre in `notizie.altre_categorie` (migrazione 0022), separate da uno spazio; una tabella a parte non serve,
+    perché si leggono sempre insieme alla notizia. Per la soglia vale **la più bassa** tra le categorie del paper
+    (scelta dell'utente; l'altra proposta era la più alta), contando la generale per quelle senza soglia, come per
+    due siti dello stesso dominio (decisione 73). *Effetto accettato*: un paper che passa grazie alla soglia bassa di
+    una categoria compare anche filtrando per un'altra con la soglia più alta. Il tetto (`ARX-03`) non cambia: un
+    paper conta una volta. Le categorie non seguite non si salvano, quindi una categoria aggiunta dopo non trova i
+    paper già salvati. La migrazione non interroga arXiv: nel database dell'utente le categorie dei paper già
+    salvati sono state recuperate a parte, una volta sola.

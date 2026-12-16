@@ -75,7 +75,7 @@ def fine_esecuzione(
                 f'{len(numerate)}. <a href="{escape(n.url)}">{escape(_taglia(n.titolo_it or n.titolo, MAX_TITOLO))}</a>'
             )
             righe.append(
-                f"<i>{escape(nome_fonte(n.tipo, n.fonte, nomi_categorie))} · "
+                f"<i>{escape(nome_fonte(n, nomi_categorie))} · "
                 f"{escape(migliore.interesse.nome)} {migliore.punteggio}</i>"
             )
             righe.append(escape(_due_frasi(n.riassunto)))

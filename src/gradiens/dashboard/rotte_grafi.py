@@ -51,7 +51,7 @@ def _descrivi(n: Notizia, nomi_categorie: dict[str, str]) -> dict:
         "titolo": n.titolo_it or n.titolo,
         "icona": icona,
         "tipo_nome": tipo,
-        "fonte": nome_fonte(n.tipo, n.fonte, nomi_categorie),
+        "fonte": nome_fonte(n, nomi_categorie),
         "data": data_breve(n.pubblicata_il),
     }
 

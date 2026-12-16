@@ -18,12 +18,13 @@ def s(tmp_path):
         yield sessione
 
 
-def notizia(s, url, tipo="arxiv", giorni_fa=1, cuore=False, punteggi=(), fonte="cs.CR"):
+def notizia(s, url, tipo="arxiv", giorni_fa=1, cuore=False, punteggi=(), fonte="cs.CR", altre=None):
     quando = adesso() - timedelta(days=giorni_fa)
     n = Notizia(
         tipo=tipo,
         url=url,
         fonte=fonte,
+        altre_categorie=altre,
         titolo=url,
         riassunto="r",
         pubblicata_il=quando,
@@ -76,6 +77,34 @@ def test_ogni_fonte_puo_avere_la_sua_soglia(s):
     }
 
 
+def test_un_paper_e_di_tutte_le_sue_categorie_con_la_soglia_piu_bassa(s):
+    """ARX-01, decisione 77: si trova con ogni sua categoria, una volta sola, e basta la soglia più bassa tra le
+    loro; una categoria senza soglia conta con quella generale. La regola è la stessa al salvataggio."""
+    sic = interessi.aggiungi(s, "Sicurezza", "attacchi")
+    for codice, soglia in (("cs.AI", 70), ("cs.MA", 40), ("cs.LG", None)):
+        impostazioni.aggiungi_categoria(s, codice)
+        impostazioni.salva_soglia(s, next(c for c in impostazioni.elenca_categorie(s) if c.codice == codice), soglia)
+    casi = [  # fonte, altre categorie, punteggio, soglia attesa
+        ("cs.AI", None, 65, 70),
+        ("cs.AI", "cs.MA", 45, 40),
+        ("cs.MA", "cs.AI", 46, 40),
+        ("cs.AI", "cs.LG cs.MA", 35, 40),
+        ("cs.AI", "cs.LG", 62, 60),
+        ("cs.AI", "cs.LG", 55, 60),
+        ("cs.NE", None, 61, 60),  # categoria non più seguita: la generale
+    ]
+    soglie = notizie.soglie_fonti(s, 60)
+    for n, (fonte, altre, punteggio, attesa) in enumerate(casi):
+        salvata = notizia(s, str(n), fonte=fonte, altre=altre, punteggi=[(sic.id, punteggio)])
+        assert notizie.soglia_di(soglie, 60, "arxiv", salvata.fonti) == attesa
+    assert sorted(titoli(notizie.elenca(s, Filtri(), 60))) == ["1", "2", "4", "6"]
+    assert sorted(titoli(notizie.elenca(s, Filtri(fonti=["cs.MA"]), 60))) == ["1", "2"]
+    assert sorted(titoli(notizie.elenca(s, Filtri(fonti=["cs.AI", "cs.MA"]), 60))) == ["1", "2", "4"]
+    assert titoli(notizie.elenca(s, Filtri(fonti=["cs.M"]), 60)) == []  # il codice intero, non un pezzo
+    assert sorted(titoli(notizie.elenca(s, Filtri(testo="cs.lg"), 60))) == ["4"]
+    assert list(notizie.fonti(s, ["arxiv"], {})) == ["cs.AI", "cs.LG", "cs.MA", "cs.NE"]
+
+
 def test_soglia_di_una_fonte_da_0_a_100_o_vuota():
     assert [impostazioni.soglia_fonte(t) for t in ("", " 0 ", "100")] == [None, 0, 100]
     for sbagliata in ("101", "-1", "abc", "5.5"):
@@ -118,7 +147,11 @@ def test_fonti_dei_tipi_scelti_con_il_nome_delle_categorie(s):
     assert list(notizie.fonti(s, [], nomi)) == ["cs.CR", "cs.LG", "hwupgrade.it", "Lab"]  # in ordine di nome
     assert notizie.fonti(s, ["arxiv"], nomi) == {"cs.CR": "Crittografia e Sicurezza", "cs.LG": "cs.LG"}
     assert notizie.fonti(s, ["arxiv", "sito"], nomi).keys() == {"cs.CR", "cs.LG", "hwupgrade.it"}
-    assert notizie.nome_fonte("sito", "cs.CR", nomi) == "cs.CR"  # il nome vale solo per arXiv
+    nome = notizie.nome_fonte
+    assert nome(Notizia(tipo="sito", fonte="cs.CR"), nomi) == "cs.CR"  # il nome vale solo per arXiv
+    assert nome(Notizia(tipo="arxiv", fonte="cs.LG", altre_categorie="cs.CR"), nomi) == (
+        "cs.LG, Crittografia e Sicurezza"
+    )
 
 
 def test_archivio_tiene_le_notizie_con_cuore_anche_vecchie_e_senza_interesse(s):

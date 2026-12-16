@@ -124,6 +124,19 @@ def test_la_soglia_della_fonte_vale_anche_al_salvataggio(sessioni):
     assert [n.titolo for n in salvate] == ["sicurezza-bassa"]  # 30 supera 20; "cucina" la scarta il pre-filtro
 
 
+def test_un_paper_in_piu_categorie_si_salva_con_tutte_e_la_soglia_piu_bassa(sessioni):
+    """ARX-01, decisione 77: 30 non basta per cs.CR (60) ma basta per cs.MA (20)."""
+    with sessioni() as s:
+        impostazioni.aggiungi_categoria(s, "cs.MA")
+        impostazioni.salva_soglia(s, s.get(CategoriaArxiv, "cs.MA"), 20)
+
+    async def raccogli(client, categorie, dal):
+        return [replace(candidata("sicurezza-agenti"), altre_categorie=["cs.MA"]), candidata("sicurezza-sola")]
+
+    _, _, salvate, _ = esegui(sessioni, {"arxiv": SimpleNamespace(raccogli=raccogli)})
+    assert [(n.titolo, n.fonti) for n in salvate] == [("sicurezza-agenti", ["cs.CR", "cs.MA"])]
+
+
 def test_esecuzione_completa(sessioni):
     with sessioni() as s:
         notizie.segna_viste(s, ["https://arxiv.org/abs/sicurezza-vista"])

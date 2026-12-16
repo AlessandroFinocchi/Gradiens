@@ -9,7 +9,7 @@ Ogni fonte espone:
   limitato le richieste solleva `FonteBloccata`.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 USER_AGENT = "Gradiens/0.1 (app personale di raccolta notizie)"  # generico, senza dati personali (WEB-18)
@@ -28,6 +28,7 @@ class Candidata:
     pubblicata_il: datetime  # UTC senza fuso
     data_incerta: bool = False
     stato: str | None = None
+    altre_categorie: list[str] = field(default_factory=list)  # solo arXiv: le altre categorie seguite (ARX-01)
 
 
 class ContenutoAssente(Exception):

@@ -34,14 +34,14 @@ def test_interpreta_normalizza_url_titolo_e_data():
     assert nuova.url == "https://arxiv.org/abs/2611.01234"  # senza versione: v1 e v2 sono la stessa notizia
     assert nuova.titolo == "Small Language Models as Pre-filters"
     assert nuova.contenuto == nuova.sommario == "We use a small model to discard documents."
-    assert nuova.fonte == "cs.CL"
+    assert (nuova.fonte, nuova.altre_categorie) == ("cs.CL", ["cs.CR"])  # la primaria, poi le altre seguite
     assert nuova.pubblicata_il == datetime(2026, 11, 4, 17, 0)
     assert vecchia.fonte == "cs.CR"
 
 
 def test_la_fonte_e_la_categoria_seguita_non_la_primaria():
     nuova, _ = arxiv.interpreta(ATOM, ["cs.CR"])  # primaria cs.CL, trovato perché è anche in cs.CR
-    assert nuova.fonte == "cs.CR"
+    assert (nuova.fonte, nuova.altre_categorie) == ("cs.CR", [])  # cs.CL non è seguita: non si salva
 
 
 def test_raccogli_tiene_solo_la_finestra_e_si_ferma():

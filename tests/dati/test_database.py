@@ -91,9 +91,37 @@ def test_il_tetto_arxiv_predefinito_e_30(tmp_path, prima, dopo):
             config.attributes["connection"] = c
             command.upgrade(config, "0011")
             c.exec_driver_sql("UPDATE impostazioni SET tetto_arxiv = ?", (prima,))
+    config = Config()
+    config.set_main_option("script_location", str(CARTELLA_MIGRAZIONI))
+    with motore.begin() as c:  # fino alla 0022: la 0023 sostituisce il tetto totale con quelli delle categorie
+        config.attributes["connection"] = c
+        command.upgrade(config, "0022")
+        assert c.exec_driver_sql("SELECT tetto_arxiv FROM impostazioni").scalar_one() == dopo
+
+
+@pytest.mark.parametrize(("totale", "categorie", "dopo"), [(160, 4, 40), (100, 3, 33), (2, 3, 1), (30, 0, None)])
+def test_il_tetto_totale_si_divide_tra_le_categorie(tmp_path, totale, categorie, dopo):
+    """ARX-03, decisione 78; e ritorno: il totale è la somma dei tetti."""
+    motore = crea_motore(tmp_path / "prova.db")
+    config = Config()
+    config.set_main_option("script_location", str(CARTELLA_MIGRAZIONI))
+    with motore.begin() as c:
+        config.attributes["connection"] = c
+        command.upgrade(config, "0022")
+        c.exec_driver_sql("UPDATE impostazioni SET tetto_arxiv = ?, soglia = 70", (totale,))
+        for i in range(categorie):
+            c.exec_driver_sql("INSERT INTO categorie_arxiv (codice, soglia) VALUES (?, 40)", (f"cs.A{i}",))
     migra(motore)
     with fabbrica_sessioni(motore)() as s:
-        assert impostazioni.leggi(s).tetto_arxiv == dopo
+        assert [(c.tetto, c.soglia) for c in impostazioni.elenca_categorie(s)] == [(dopo, 40)] * categorie
+        assert impostazioni.leggi(s).soglia == 70
+        impostazioni.aggiungi_categoria(s, "cs.ZZ")
+        assert impostazioni.tetti_arxiv(s)["cs.ZZ"] == 30
+    with motore.begin() as c:
+        config.attributes["connection"] = c
+        command.downgrade(config, "0022")
+        atteso = (dopo or 0) * categorie + 30
+        assert c.exec_driver_sql("SELECT tetto_arxiv FROM impostazioni").scalar_one() == atteso
 
 
 def test_copia_prima_di_una_migrazione_ma_non_su_un_database_nuovo(tmp_path):

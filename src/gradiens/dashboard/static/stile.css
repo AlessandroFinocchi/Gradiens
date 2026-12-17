@@ -427,6 +427,7 @@ tbody tr.cliccabile a { text-decoration: none; }
   .sezione-voce { width: auto; white-space: nowrap; }
   .sezione-contenuto { padding: 16px; }
   .riga { flex-wrap: wrap; gap: 10px; }
+  .riga:has(.soglia-fonte + .soglia-fonte) .testo { flex-basis: 100%; }  /* categorie arXiv: soglia e tetto vanno sotto il nome */
   .barra-riga { grid-template-columns: 1fr 34px; }
   .barra-riga .barra { grid-column: 1 / -1; grid-row: 2; }
   .griglia-home { grid-template-columns: 1fr; }

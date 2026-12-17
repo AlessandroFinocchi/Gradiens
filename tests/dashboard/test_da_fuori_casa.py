@@ -147,8 +147,8 @@ def test_da_fuori_casa_il_cuore_all_argomento_si_mette_ma_non_si_toglie(client, 
 
 def test_da_fuori_casa_i_tetti_si_abbassano_ma_non_si_alzano(client, remoto, fonti):
     id = fonti["sito"]
-    assert ALZARE_SOLO_DAL_PC in remoto.post("/impostazioni/arxiv/tetto", data={"tetto": 31}).text
-    remoto.post("/impostazioni/arxiv/tetto", data={"tetto": 10})
+    assert ALZARE_SOLO_DAL_PC in remoto.post("/impostazioni/arxiv/tetto", data={"codice": "cs.CR", "tetto": 31}).text
+    remoto.post("/impostazioni/arxiv/tetto", data={"codice": "cs.CR", "tetto": 10})
     assert (
         ALZARE_SOLO_DAL_PC in remoto.post(f"/impostazioni/siti/{id}/tetti", data={"pagine": 41, "articoli": 100}).text
     )
@@ -164,12 +164,19 @@ def test_da_fuori_casa_i_tetti_si_abbassano_ma_non_si_alzano(client, remoto, fon
     with client.app.state.sessioni() as s:
         imp = impostazioni.leggi(s)
         profilo = json.loads(s.get(Sito, id).profilo)
-        assert (imp.tetto_arxiv, imp.finestra_giorni, imp.soglia) == (10, 2, 70)
+        assert (impostazioni.tetti_arxiv(s), imp.finestra_giorni, imp.soglia) == ({"cs.CR": 10}, 2, 70)
         assert (profilo["pagine_massime"], profilo["articoli_massimi"]) == (20, 50)
     # Dal PC si alzano come prima.
-    client.post("/impostazioni/arxiv/tetto", data={"tetto": 500}, headers=HTMX)
+    client.post("/impostazioni/arxiv/tetto", data={"codice": "cs.CR", "tetto": 500}, headers=HTMX)
+    assert (
+        "va da 1 a 500"
+        in client.post("/impostazioni/arxiv/tetto", data={"codice": "cs.CR", "tetto": 501}, headers=HTMX).text
+    )
+    assert (
+        client.post("/impostazioni/arxiv/tetto", data={"codice": "cs.XX", "tetto": 5}, headers=HTMX).status_code == 404
+    )
     with client.app.state.sessioni() as s:
-        assert impostazioni.leggi(s).tetto_arxiv == 500
+        assert impostazioni.tetti_arxiv(s) == {"cs.CR": 500}
 
 
 def test_soglia_delle_fonti_e_lo_0_solo_dal_pc(client, remoto, fonti):

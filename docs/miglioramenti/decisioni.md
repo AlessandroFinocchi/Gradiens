@@ -395,3 +395,12 @@ qui nella rilettura finale del 17 novembre 2026, senza cambiarle.
     paper conta una volta. Le categorie non seguite non si salvano, quindi una categoria aggiunta dopo non trova i
     paper già salvati. La migrazione non interroga arXiv: nel database dell'utente le categorie dei paper già
     salvati sono state recuperate a parte, una volta sola.
+78. **Un tetto di paper per ogni categoria arXiv** (17 dic 2026, richiesta dell'utente; cambia `ARX-02`, `ARX-03`,
+    `UI-10`): il tetto era uno solo per tutte le categorie, quindi quelle molto attive (`cs.AI`, `cs.LG`) potevano
+    occuparlo quasi tutto. Ora ogni categoria ha il suo (`categorie_arxiv.tetto`, 30 per una categoria nuova), nella
+    sua riga delle Impostazioni, e il tetto totale non c'è più. Un paper in più categorie conta nel tetto di ognuna e
+    si elabora se c'è posto **in almeno una** (confermato dall'utente; l'altra proposta era in tutte), quindi si
+    elaborano i paper più recenti di ogni categoria. *Effetto accettato*: una categoria può superare il suo tetto con
+    i paper presi grazie a un'altra. La migrazione 0023 divide il tetto totale in parti uguali tra le categorie
+    seguite (160 su 4 diventa 40 ciascuna), così il consumo di quota non sale. Da fuori casa il tetto di
+    una categoria si abbassa ma non si alza (decisione 56).

@@ -53,3 +53,6 @@ già viste."
   ad allora (10); un tetto scelto diverso resta com'è.
 - La modifica sta tutta nell'esecuzione (dopo il refactoring R-03 del 17 novembre 2026, in `esecuzione/prefiltro.py`): l'interfaccia dei provider LLM non cambia
   ([ADR 0006](0006-claude-code-come-provider-predefinito.md)) e non c'è differenza tra Windows e Linux.
+- Dal 17 dicembre 2026 il tetto è di ogni categoria (decisione 78): i giri continuano finché c'è un paper con posto
+  in almeno una delle sue categorie, saltando quelli delle categorie già piene, e `mancanti` è la somma dei posti
+  liberi. Il resto di questo ADR vale ancora.

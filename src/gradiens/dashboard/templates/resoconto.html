@@ -48,8 +48,8 @@
       {% set oltre = r.fonti.get("arxiv", {}).get("oltre_tetto", 0) %}
       {% if oltre %}
       <div class="errore-riquadro" style="background: var(--accento-tenue)"><span class="segnale novita" style="margin-top: 7px"></span>
-        <div><strong>arXiv: tetto raggiunto.</strong> {{ oltre }} paper oltre il tetto non {{ "è stato elaborato" if oltre == 1 else "sono stati elaborati" }}: si sono tenuti i più recenti.
-          <a class="link" href="#" hx-get="/impostazioni/arxiv" hx-target="#impostazioni">Cambia il tetto</a></div></div>
+        <div><strong>arXiv: tetto raggiunto.</strong> {{ oltre }} paper oltre il tetto della categoria non {{ "è stato elaborato" if oltre == 1 else "sono stati elaborati" }}: si sono tenuti i più recenti.
+          <a class="link" href="#" hx-get="/impostazioni/arxiv" hx-target="#impostazioni">Cambia i tetti</a></div></div>
       {% endif %}
     </section>
     {% endif %}

@@ -50,8 +50,8 @@ Gradiens è un'applicazione personale, con un solo utente. Raccoglie contenuti d
 ### 4.2 arXiv
 
 - `ARX-01` L'utente sceglie le categorie arXiv nelle Impostazioni (es. `cs.CR`, `cs.AI`). Le categorie sono facoltative, come canali e siti: basta una fonte di qualsiasi tipo (`UI-11`). A ogni categoria può dare un nome facoltativo (es. "Crittografia e Sicurezza" per `cs.CR`), che la dashboard mostra al posto del codice: nel filtro delle fonti, nelle notizie dell'elenco e nella pagina della notizia. Un paper appartiene a tutte le categorie scelte in cui arXiv lo elenca, non a una sola: la dashboard e Telegram le mostrano tutte, e il filtro delle fonti lo trova con ognuna, una volta sola. Le sue categorie non scelte non si salvano. *(Aggiornato il 16 dicembre 2026, decisione 77.)*
-- `ARX-02` I paper nuovi delle categorie scelte passano dal pre-filtro dal più recente, a blocchi, finché i promossi raggiungono il tetto (`ARX-03`); gli altri entrano nel registro delle notizie già viste (ADR 0010).
-- `ARX-03` Un tetto configurabile limita il numero di paper elaborati per esecuzione. Se il tetto viene superato si elaborano i paper più recenti e il resoconto segnala "tetto raggiunto". I paper oltre il tetto entrano nel registro delle notizie già viste e non si riprendono nelle esecuzioni successive.
+- `ARX-02` I paper nuovi delle categorie scelte passano dal pre-filtro dal più recente, a blocchi, finché i promossi raggiungono il tetto di ogni categoria (`ARX-03`); gli altri entrano nel registro delle notizie già viste (ADR 0010).
+- `ARX-03` Ogni categoria ha un tetto configurabile, 30 all'inizio, di paper elaborati per esecuzione; non c'è un tetto totale. Se il tetto viene superato si elaborano i paper più recenti della categoria e il resoconto segnala "tetto raggiunto". Un paper in più categorie scelte (`ARX-01`) conta nel tetto di ognuna e si elabora se c'è posto in almeno una. I paper oltre il tetto entrano nel registro delle notizie già viste e non si riprendono nelle esecuzioni successive. *(Aggiornato il 17 dicembre 2026, decisione 78.)*
 - `ARX-04` Per un paper, il contenuto che l'LLM valuta e riassume è l'abstract restituito dall'API di arXiv, insieme al titolo. Il PDF non si scarica. Per leggere il paper intero c'è il link all'originale.
 
 ### 4.3 Siti web
@@ -159,7 +159,7 @@ Gradiens è un'applicazione personale, con un solo utente. Raccoglie contenuti d
 **Raccolta e filtro**
 
 - `ESE-03` Si raccolgono solo le notizie pubblicate nella **finestra di raccolta**, che si configura nelle Impostazioni da 1 a 7 giorni (valore predefinito 7). Per le notizie con data incerta conta la data di scoperta.
-- `ESE-04` **Pre-filtro**: l'LLM legge a blocchi titolo e sommario delle notizie nuove (dei paper arXiv solo quelli che servono a riempire il tetto, `ARX-02`) e scarta quelle fuori tema e quelle escluse (vedi `WEB-22` e `WEB-23`). Le notizie delle fonti con soglia 0 (`ESE-06`) non passano dal pre-filtro. *(Aggiornato il 26 novembre 2026.)*
+- `ESE-04` **Pre-filtro**: l'LLM legge a blocchi titolo e sommario delle notizie nuove (dei paper arXiv solo quelli che servono a riempire i tetti delle categorie, `ARX-02`) e scarta quelle fuori tema e quelle escluse (vedi `WEB-22` e `WEB-23`). Le notizie delle fonti con soglia 0 (`ESE-06`) non passano dal pre-filtro. *(Aggiornato il 26 novembre 2026.)*
 - `ESE-05` **Valutazione completa**: per le notizie che passano il pre-filtro si scarica il testo completo o la trascrizione. L'LLM assegna un punteggio di pertinenza da 0 a 100 per ogni interesse pertinente, quindi una notizia può corrispondere a più interessi. Nella stessa fase l'LLM:
   - scrive il riassunto in italiano. Il riassunto deve essere corretto e completo: riporta solo ciò che c'è nel contenuto, senza aggiunte, e ne copre tutti i punti principali, non solo l'inizio. Se il contenuto è parziale, il riassunto lo dice;
   - traduce il titolo in italiano, se la notizia è in un'altra lingua.
@@ -290,7 +290,7 @@ Tutta l'interfaccia è in italiano. L'applicazione si usa interamente dalla dash
   - **Interessi**: interessi e proposte di nuovi interessi da approvare. Ogni interesse è compresso e mostra solo il nome; un clic lo espande per vedere e modificare la descrizione;
   - **Canali YouTube**, ognuno con la sua soglia (`ESE-06`);
   - **Siti web**, con il loro profilo e la loro soglia;
-  - **arXiv**: categorie, ognuna con la sua soglia, e tetto di paper;
+  - **arXiv**: categorie, ognuna con la sua soglia e il suo tetto di paper;
   - **Modelli LLM**: provider e modello per i due ruoli, stato di Claude Code, chiavi API;
   - **Esecuzione**: soglia di pertinenza generale, finestra di raccolta (da 1 a 7 giorni), interruttori di esclusione, orario dell'esecuzione programmata e sua pausa;
   - **Avvio**: all'accensione o a mano, e l'icona del pannello di controllo (`AMB-05`);

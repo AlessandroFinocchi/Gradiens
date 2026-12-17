@@ -213,17 +213,18 @@ class Esecutore:
                 c.url: notizie.soglia_di(soglie, imp.soglia, c.tipo, [c.fonte, *c.altre_categorie]) for c in nuove
             }
             tutte = [c for c in nuove if soglia[c.url] == 0]
+            tetti = impostazioni.tetti_arxiv(s)
             passate, non_prefiltrati = await prefiltra(
                 s,
                 [c for c in nuove if soglia[c.url] > 0],
                 prefiltro,
                 prompt.sistema_prefiltro(elenco_interessi, imp.escludi_sponsorizzati),
                 imp.modello_prefiltro,
-                imp.tetto_arxiv,
+                tetti,
                 m,
                 self.avanzamento,
             )
-            passate = applica_tetto(s, tutte + passate, non_prefiltrati, imp.tetto_arxiv, m)
+            passate = applica_tetto(s, tutte + passate, non_prefiltrati, tetti, m)
 
             # Contenuto e valutazione completa (ESE-05): ogni notizia si salva appena valutata.
             self._fase("valutazione", len(passate))

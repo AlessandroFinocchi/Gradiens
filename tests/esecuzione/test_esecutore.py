@@ -75,9 +75,13 @@ def risponditore(sistema, messaggio, schema):
     }
 
 
-def esegui(sessioni, raccogli, provider=None, **imp):
+def esegui(sessioni, raccogli, provider=None, tetto_arxiv=None, **imp):
+    """`tetto_arxiv`: lo stesso tetto per tutte le categorie."""
     finto = provider or Finto(risponditore)
     with sessioni() as s:
+        if tetto_arxiv is not None:
+            for categoria in impostazioni.elenca_categorie(s):
+                impostazioni.salva_tetto_arxiv(s, categoria, tetto_arxiv)
         valori = impostazioni.leggi(s)
         for chiave, valore in imp.items():
             setattr(valori, chiave, valore)
@@ -942,6 +946,61 @@ def test_i_paper_valutati_sono_i_piu_recenti_tra_i_promossi(sessioni, monkeypatc
         ) == {"https://arxiv.org/abs/sicurezza-alta-f", "https://arxiv.org/abs/sicurezza-alta-g"}
 
 
+def in_categorie(nome: str, ore_fa: int, fonte: str, *altre: str) -> Candidata:
+    return replace(candidata(nome, ore_fa), fonte=fonte, altre_categorie=list(altre))
+
+
+def con_tetti(sessioni, tetti: dict[str, int], *paper: Candidata) -> dict:
+    """Segue le categorie con i loro tetti; restituisce la fonte arXiv finta con questi paper."""
+    with sessioni() as s:
+        for codice, tetto in tetti.items():
+            impostazioni.aggiungi_categoria(s, codice)
+            impostazioni.salva_tetto_arxiv(s, s.get(CategoriaArxiv, codice), tetto)
+
+    async def raccogli(client, categorie, dal):
+        return list(paper)
+
+    return {"arxiv": SimpleNamespace(raccogli=raccogli)}
+
+
+def test_ogni_categoria_ha_il_suo_tetto(sessioni, monkeypatch):
+    """ARX-03, decisione 78: una categoria molto attiva non toglie posto alle altre, e i suoi paper oltre il tetto
+    non si pre-filtrano mentre si cercano quelli delle altre."""
+    from gradiens.esecuzione import prefiltro as modulo
+
+    monkeypatch.setattr(modulo, "BLOCCO_PREFILTRO", 1)
+    monkeypatch.setattr(modulo, "GIRO_PREFILTRO", 1)
+    attiva = [in_categorie(f"sicurezza-alta-ai-{i}", i + 1, "cs.AI") for i in range(6)]
+    calma = [in_categorie(f"sicurezza-alta-ma-{i}", i + 10, "cs.MA") for i in range(3)]
+    provider = Finto(risponditore)
+    fonti = con_tetti(sessioni, {"cs.AI": 2, "cs.MA": 2}, *attiva, *calma)
+    _, metriche, salvate, _ = esegui(sessioni, fonti, provider=provider)
+
+    attesi = ["sicurezza-alta-ai-0", "sicurezza-alta-ai-1", "sicurezza-alta-ma-0", "sicurezza-alta-ma-1"]
+    assert sorted(n.titolo for n in salvate) == attesi
+    assert blocchi_prefiltro(provider) == [[n] for n in attesi]
+    assert metriche["fonti"]["arxiv"]["oltre_tetto"] == 5
+    with sessioni() as s:
+        assert len(notizie.gia_viste(s, [c.url for c in attiva + calma])) == 9
+
+
+@pytest.mark.parametrize("blocco", [1, 30])  # con 30 decide `applica_tetto`, con 1 anche il pre-filtro
+def test_un_paper_in_piu_categorie_passa_se_c_e_posto_in_una_e_conta_in_tutte(sessioni, monkeypatch, blocco):
+    from gradiens.esecuzione import prefiltro as modulo
+
+    monkeypatch.setattr(modulo, "BLOCCO_PREFILTRO", blocco)
+    paper = [
+        in_categorie("sicurezza-alta-1-ai", 1, "cs.AI"),
+        in_categorie("sicurezza-alta-2-ai", 2, "cs.AI"),  # cs.AI piena
+        in_categorie("sicurezza-alta-3-ai-ma", 3, "cs.AI", "cs.MA"),  # c'è posto in cs.MA
+        in_categorie("sicurezza-alta-4-ma", 4, "cs.MA"),  # cs.MA piena: il posto l'ha preso il paper 3
+    ]
+    _, metriche, salvate, _ = esegui(sessioni, con_tetti(sessioni, {"cs.AI": 1, "cs.MA": 1}, *paper))
+
+    assert sorted(n.titolo for n in salvate) == ["sicurezza-alta-1-ai", "sicurezza-alta-3-ai-ma"]
+    assert metriche["fonti"]["arxiv"]["oltre_tetto"] == 2
+
+
 def test_dopo_un_blocco_fallito_non_partono_giri_nuovi(sessioni, monkeypatch):
     """I paper mai pre-filtrati restano non visti e contano come errori: si riprendono la volta dopo (ADR 0010)."""
     from gradiens.esecuzione import prefiltro as modulo
@@ -1505,8 +1564,7 @@ def test_ordine_delle_fasi_e_avanzamento_con_valutazioni_intrecciate(sessioni):
         return [candidata(f"sicurezza-alta-{i}", i) for i in range(60)]
 
     with sessioni() as s:
-        impostazioni.leggi(s).tetto_arxiv = 60
-        s.commit()
+        impostazioni.salva_tetto_arxiv(s, s.get(CategoriaArxiv, "cs.CR"), 60)
 
     async def prova():
         esecutore.avvia("cli")

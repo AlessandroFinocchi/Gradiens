@@ -358,10 +358,11 @@ def soglia_categoria(request: Request, s: Sessione, codice: Testo, soglia: Annot
 
 
 @router.post("/arxiv/tetto", response_class=HTMLResponse)
-def tetto_arxiv(request: Request, s: Sessione, tetto: Numero):
+def tetto_categoria(request: Request, s: Sessione, codice: Testo, tetto: Numero):
     def azione():
-        _non_alzare(request, tetto, impostazioni.leggi(s).tetto_arxiv)
-        impostazioni.salva_tetto_arxiv(s, tetto)
+        categoria = s.get_one(CategoriaArxiv, codice)
+        _non_alzare(request, tetto, categoria.tetto)
+        impostazioni.salva_tetto_arxiv(s, categoria, tetto)
 
     return _esegui(request, s, "arxiv", azione)
 

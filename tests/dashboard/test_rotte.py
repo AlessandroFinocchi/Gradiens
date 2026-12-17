@@ -178,7 +178,11 @@ def test_impostazioni_arxiv_ed_esecuzione(dati):
     )  # codice e nome sulla stessa riga
     righe = [con_nome.index(f'<div class="titolo"><code>{c}</code>') for c in ("cs.AI", "cs.CR", "cs.IR")]
     assert righe == sorted(righe)  # in ordine di codice, non di inserimento
-    assert con_nome.index("Tetto di paper") < con_nome.index("Categorie seguite") < con_nome.index("<code>cs.IR</code>")
+    assert (
+        con_nome.index("Categorie seguite")
+        < con_nome.index("<code>cs.IR</code>")
+        < con_nome.index("Tetto di paper di cs.IR")
+    )
     assert (
         "va da 1 a 7"
         in dati.post("/impostazioni/esecuzione", data={"soglia": 60, "finestra_giorni": 9}, headers=HTMX).text

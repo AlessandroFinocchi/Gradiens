@@ -91,11 +91,16 @@ def salva_accesso_remoto(sessione: Session, attivo: bool, indirizzo: str) -> Non
     sessione.commit()
 
 
-def salva_tetto_arxiv(sessione: Session, tetto: int) -> None:
+def salva_tetto_arxiv(sessione: Session, categoria: CategoriaArxiv, tetto: int) -> None:
     if not 1 <= tetto <= 500:
         raise ImpostazioneNonValida("Il tetto di paper va da 1 a 500.")
-    leggi(sessione).tetto_arxiv = tetto
+    categoria.tetto = tetto
     sessione.commit()
+
+
+def tetti_arxiv(sessione: Session) -> dict[str, int]:
+    """{codice: paper per esecuzione} delle categorie seguite (ARX-03)."""
+    return {c.codice: c.tetto for c in elenca_categorie(sessione)}
 
 
 def elenca_categorie(sessione: Session) -> list[CategoriaArxiv]:

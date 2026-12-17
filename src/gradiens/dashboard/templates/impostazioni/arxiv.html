@@ -1,17 +1,6 @@
 {% from "impostazioni/soglia_fonte.html" import soglia_fonte %}
 <h2>arXiv</h2>
-<p class="intro">I paper nuovi delle categorie scelte passano dal pre-filtro, tranne quelli delle categorie con soglia 0; per ogni paper si valuta l'abstract. La soglia di una categoria, se vuota, è quella generale. Le categorie si scrivono come <code>cs.CR</code> (sicurezza) o <code>cs.CL</code> (linguaggio). Il nome, facoltativo, è quello che vedi nel filtro delle fonti al posto del codice; per cambiarlo aggiungi di nuovo la categoria con il nome nuovo.</p>
-
-<form class="riga" hx-post="/impostazioni/arxiv/tetto" hx-target="#impostazioni">
-  <div class="testo">
-    <div class="titolo">Tetto di paper per esecuzione</div>
-    <div class="descrizione">Oltre il tetto si elaborano solo i paper più recenti. Più paper consumano più quota.</div>
-  </div>
-  <div class="controllo">
-    <input class="campo" type="number" name="tetto" min="1" max="500" value="{{ imp.tetto_arxiv }}" style="width: 90px" aria-label="Tetto di paper">
-    <button class="bottone secondario piccolo">Salva</button>
-  </div>
-</form>
+<p class="intro">I paper nuovi delle categorie scelte passano dal pre-filtro, tranne quelli delle categorie con soglia 0; per ogni paper si valuta l'abstract. La soglia di una categoria, se vuota, è quella generale. Il tetto di una categoria dice quanti suoi paper si elaborano al massimo per esecuzione, dal più recente: più paper consumano più quota. Un paper in più categorie conta nel tetto di ognuna e si elabora se c'è posto in almeno una. Le categorie si scrivono come <code>cs.CR</code> (sicurezza) o <code>cs.CL</code> (linguaggio). Il nome, facoltativo, è quello che vedi nel filtro delle fonti al posto del codice; per cambiarlo aggiungi di nuovo la categoria con il nome nuovo.</p>
 
 <h3>Categorie seguite</h3>
 <form class="campo-riga{% if "categorie" in voci %} evidenziata{% endif %}" hx-post="/impostazioni/arxiv/categorie" hx-target="#impostazioni">
@@ -26,6 +15,12 @@
   </div>
   <div class="controllo">
     {{ soglia_fonte("/impostazioni/arxiv/soglia", {"codice": c.codice}, c, c.codice, imp.soglia) }}
+    <form class="soglia-fonte" hx-post="/impostazioni/arxiv/tetto" hx-vals='{{ {"codice": c.codice}|tojson }}' hx-trigger="change" hx-target="#impostazioni"
+          title="Paper di questa categoria elaborati al massimo per esecuzione, dal più recente.">
+      <label class="nota" for="tetto-{{ c.codice }}">Tetto</label>
+      <input class="campo" id="tetto-{{ c.codice }}" type="number" name="tetto" min="1" max="500" value="{{ c.tetto }}" required
+             style="width: 70px" aria-label="Tetto di paper di {{ c.codice }}">
+    </form>
     <button type="button" class="bottone secondario piccolo" hx-post="/impostazioni/arxiv/categorie/rimuovi"
             hx-vals='{{ {"codice": c.codice}|tojson }}' hx-target="#impostazioni"{{ disattiva_fuori(request) }}>Rimuovi</button>
   </div>

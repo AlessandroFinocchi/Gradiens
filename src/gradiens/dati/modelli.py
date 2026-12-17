@@ -12,6 +12,7 @@ TEMI = ("auto", "light", "dark")
 TIPI_NOTIZIA = ("arxiv", "sito", "video", "short")
 FONTE_DI_TIPO = {"arxiv": "arxiv", "video": "youtube", "short": "youtube", "sito": "siti"}
 VISUALIZZAZIONI = ("riquadri", "nodi")  # GRA-05
+TETTO_ARXIV = 30  # ARX-03: paper per esecuzione di una categoria appena aggiunta
 
 
 class Base(DeclarativeBase):
@@ -28,7 +29,6 @@ class Impostazioni(Base):
     tema: Mapped[str] = mapped_column(String(5), default="auto")
     soglia: Mapped[int] = mapped_column(default=60)  # ESE-06
     finestra_giorni: Mapped[int] = mapped_column(default=7)  # ESE-03
-    tetto_arxiv: Mapped[int] = mapped_column(default=30)  # ARX-03; il valore vero lo fissa la migrazione 0012
     provider_prefiltro: Mapped[str] = mapped_column(String(20), default="claude-code")  # LLM-03
     modello_prefiltro: Mapped[str] = mapped_column(String(60), default="haiku")
     provider_elaborazione: Mapped[str] = mapped_column(String(20), default="claude-code")
@@ -89,6 +89,7 @@ class CategoriaArxiv(Base):
     codice: Mapped[str] = mapped_column(String(32), primary_key=True)  # es. cs.CR
     nome: Mapped[str | None] = mapped_column(String(100))  # es. "Crittografia e Sicurezza", per i filtri
     soglia: Mapped[int | None]  # ESE-06, decisione 73: vuota = quella generale
+    tetto: Mapped[int] = mapped_column(default=TETTO_ARXIV)  # ARX-03, decisione 78: paper per esecuzione
 
 
 class Esecuzione(Base):

@@ -23,7 +23,8 @@ Le preview approvate in `mockup/` sono la base dei template Jinja2.
   va a una rotta JSON di `dashboard/rotte_grafi.py`, che risponde con il grafo aggiornato. La disposizione si manda
   0,4 s dopo l'ultimo spostamento e non conta come modifica del grafo per l'ordine della pagina Grafi (la pagina la
   salva anche solo aprendo un grafo con notizie nuove). Percorsi, lati e disposizioni sono in
-  `static/grafo-calcoli.js`, con i test in `tests/js/` (`node --test`, lanciato da pytest; ADR 0014). **Problemi
+  `static/grafo-calcoli.js`, con i test in `tests/js/` (`node --test`, lanciato da pytest; ADR 0014). Dal 17 dic la
+  vista a nodi è un albero a rientri con le notizie in fila (decisione 19 di [grafi.md](../requisiti/grafi.md)). **Problemi
   aperti**: provata a mano solo in Chromium su Linux, non in Firefox, su Windows né sul telefono; i gesti (trascinare
   nodi, frecce e tratti) non hanno test automatici.
 

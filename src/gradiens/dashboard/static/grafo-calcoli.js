@@ -10,7 +10,6 @@
 const CELLA = 20;
 const snap = (v) => Math.round(v / CELLA) * CELLA;
 const suPari = (v) => Math.ceil(v / (2 * CELLA)) * 2 * CELLA;
-const COLONNE = 4 * CELLA, RIGHE = 2 * CELLA;  // distanze dell'albero nella vista a nodi
 
 // Contenuto di un contenitore ("radice" o id di sezione): prima le sottosezioni, poi le notizie.
 const chiave = (id) => (id === "radice" ? null : id);
@@ -116,51 +115,94 @@ function disponiRiquadri(g, misure, pos, foglie) {
 }
 
 /* ---------- Disposizione a nodi ---------- */
-// Albero orizzontale, la radice a sinistra e ogni livello in una colonna, le foglie una sotto l'altra e ogni genitore
-// a metà dei suoi figli.
+// Albero a rientri: sotto ogni nodo il suo contenuto, spostato a destra, in righe: una per ogni sottosezione (con sotto
+// il suo contenuto), poi una con tutte le notizie in fila. La radice sta a sinistra, con una parte delle righe sopra e
+// il resto sotto. Così dal centro di un nodo la freccia scende (o sale, dalla radice) in una colonna sempre libera.
+const RIENTRO = 4 * CELLA;                        // dal centro di un nodo al lato sinistro del suo contenuto
+const SOTTO = 2 * CELLA, TRA_RIGHE = 4 * CELLA;   // fra un nodo e la sua prima riga, e fra una riga e la successiva
+const TRA_NOTIZIE = 2 * CELLA;
+function righeDi(g, id) {
+  const sezioni = new Set(g.sezioni.map((s) => s.id)), dentro = figli(g, id);
+  const notizie = dentro.filter((f) => !sezioni.has(f));
+  return [...dentro.filter((f) => sezioni.has(f)).map((s) => [s]), ...(notizie.length ? [notizie] : [])];
+}
+// Posizioni di tutti i nodi. Non dipende da niente altro che dai dati: stessi dati, stessa disposizione.
 function albero(g, misure) {
-  const prof = {}, padre = {}, larghezze = [], ordine = [];
-  (function visita(id, d) {
-    prof[id] = d; ordine.push(id);
-    larghezze[d] = Math.max(larghezze[d] || 0, misure[id].w);
-    for (const f of figli(g, id)) { padre[f] = id; visita(f, d + 1); }
-  })("radice", 0);
-  const sinistra = [0];
-  for (let d = 1; d < larghezze.length; d++) sinistra[d] = sinistra[d - 1] + larghezze[d - 1] + COLONNE;
   const pos = {};
-  let cima = 0;
-  (function metti(id) {
-    const { w, h } = misure[id], fs = figli(g, id), x = sinistra[prof[id]] + w / 2;
-    if (!fs.length) { pos[id] = { x, y: cima + h / 2 }; cima += h + RIGHE; return; }
-    fs.forEach(metti);
-    pos[id] = { x, y: snap((pos[fs[0]].y + pos[fs.at(-1)].y) / 2) };
-  })("radice");
-  return { pos, padre, ordine };
+  // Mettono un nodo, o una riga, con il contenuto sotto, dal punto in alto a sinistra; restituiscono dove finiscono in basso.
+  function mettiNodo(id, x, y) {
+    const { w, h } = misure[id];
+    pos[id] = { x: x + w / 2, y: y + h / 2 };
+    let fondo = y + h;
+    righeDi(g, id).forEach((riga, i) => { fondo = mettiRiga(riga, pos[id].x + RIENTRO, fondo + (i ? TRA_RIGHE : SOTTO)); });
+    return fondo;
+  }
+  function mettiRiga(riga, x, y) {
+    let fondo = y;
+    for (const id of riga) { fondo = Math.max(fondo, mettiNodo(id, x, y)); x += misure[id].w + TRA_NOTIZIE; }
+    return fondo;
+  }
+  const { w, h } = misure.radice, x = w / 2 + RIENTRO, righe = righeDi(g, "radice");
+  pos.radice = { x: w / 2, y: h / 2 };
+  // Sopra la radice vanno le prime righe, quante ne servono perché le due parti siano alte il più possibile uguali.
+  const altezze = righe.map((riga) => mettiRiga(riga, x, 0));
+  const alte = (parte) => parte.reduce((s, a) => s + a + TRA_RIGHE, 0);
+  const divario = (k) => Math.abs(alte(altezze.slice(0, k)) - alte(altezze.slice(k)));
+  let sopra = 0;
+  for (let k = 1; k <= righe.length; k++) if (divario(k) < divario(sopra)) sopra = k;
+  let y = TRA_RIGHE - SOTTO - alte(altezze.slice(0, sopra));
+  righe.forEach((riga, i) => {
+    if (i === sopra) y = h + SOTTO;
+    mettiRiga(riga, x, y);
+    y += altezze[i] + TRA_RIGHE;
+  });
+  return pos;
 }
 
-// Senza posizioni, l'albero intero. Altrimenti un nodo nuovo va nella colonna dei suoi fratelli (o a destra del
-// genitore), sotto l'ultimo fratello, e scende finché non trova spazio libero: i nodi già messi non si spostano.
-// Restituisce le posizioni di tutti i nodi, { id: { x, y, fissa } }.
+// I nodi spostati a mano (fissa) restano dove sono; gli altri prendono il posto dell'albero rispetto al nodo che li
+// contiene, quindi seguono una sezione spostata. Se lì c'è già un nodo, scendono di due quadrati alla volta, le notizie
+// di una riga tutte insieme. Restituisce le posizioni di tutti i nodi, { id: { x, y, fissa } }.
 function disponiAlbero(g, misure, pos) {
-  const ideale = albero(g, misure), nuove = {};
-  for (const id of ideale.ordine) if (pos[id]) nuove[id] = pos[id];
-  if (!Object.keys(nuove).length) {
-    for (const [id, p] of Object.entries(ideale.pos)) nuove[id] = { ...p, fissa: false };
-    return nuove;
-  }
-  const occupati = (id) => Object.entries(nuove).filter(([k]) => k !== id).map(([k, p]) => ({ ...p, ...misure[k] }));
-  for (const id of ideale.ordine) {
-    if (nuove[id]) continue;
-    const p = ideale.padre[id], { w, h } = misure[id];
-    if (!p || !nuove[p]) { nuove[id] = { ...ideale.pos[id], fissa: false }; continue; }
-    const fratelli = figli(g, p).filter((f) => f !== id && nuove[f]);
-    const sx = fratelli.length ? nuove[fratelli[0]].x - misure[fratelli[0]].w / 2 : nuove[p].x + misure[p].w / 2 + COLONNE;
-    const y = fratelli.length ? Math.max(...fratelli.map((f) => nuove[f].y + misure[f].h / 2)) + RIGHE + h / 2 : nuove[p].y;
-    const r = { x: sx + w / 2, y: snap(y), w, h };
-    while (scontra(r, occupati(id))) r.y += 2 * CELLA;
-    nuove[id] = { x: r.x, y: r.y, fissa: false };
-  }
+  const ideale = albero(g, misure), nuove = {}, messi = [];
+  for (const id of Object.keys(ideale)) if (pos[id]?.fissa) { nuove[id] = pos[id]; messi.push({ ...pos[id], ...misure[id] }); }
+  (function metti(riga, padre) {
+    const dx = padre ? nuove[padre].x - ideale[padre].x : 0, dy = padre ? nuove[padre].y - ideale[padre].y : 0;
+    const libere = riga.filter((id) => !nuove[id]);
+    const posti = libere.map((id) => ({ x: ideale[id].x + dx, y: ideale[id].y + dy, ...misure[id] }));
+    while (posti.some((r) => scontra(r, messi))) for (const r of posti) r.y += 2 * CELLA;
+    messi.push(...posti);
+    libere.forEach((id, i) => { nuove[id] = { x: posti[i].x, y: posti[i].y, fissa: false }; });
+    for (const id of riga) for (const r of righeDi(g, id)) metti(r, id);
+  })(["radice"], null);
   return nuove;
+}
+
+// Frecce di appartenenza, calcolate ogni volta dalle posizioni: [{ da, a, lati: { da, a } }]. Una per sottosezione e una
+// per ogni riga di notizie della sezione, che arriva alla prima; le altre notizie della riga la ricevono da quella alla
+// loro sinistra, tranne dove c'è già una freccia dell'utente fra le due.
+function appartenenze(g, misure, pos) {
+  const frecce = [];
+  const collegate = (a, b) => g.collegamenti.some((c) => (c.da === a && c.a === b) || (c.da === b && c.a === a));
+  for (const id of ["radice", ...g.sezioni.map((s) => s.id)]) {
+    const righe = {};  // per altezza: le notizie spostate a mano fanno riga con quelle a cui sono allineate
+    for (const riga of righeDi(g, id)) {
+      const sezione = g.sezioni.some((s) => s.id === riga[0]);
+      for (const f of riga) (righe[sezione ? f : pos[f].y] ??= []).push(f);
+    }
+    for (const riga of Object.values(righe)) {
+      riga.sort((a, b) => pos[a].x - pos[b].x);
+      frecce.push({ da: id, a: riga[0], lati: latiAppartenenza(pos[id], misure[id], pos[riga[0]], misure[riga[0]]) });
+      for (let i = 1; i < riga.length; i++) if (!collegate(riga[i - 1], riga[i])) frecce.push({ da: riga[i - 1], a: riga[i], lati: { da: "e", a: "w" } });
+    }
+  }
+  return frecce;
+}
+// Dal lato di sotto (o di sopra) al lato sinistro, con una sola curva, se il nodo d'arrivo sta abbastanza a destra e più
+// in basso (o più in alto); altrimenti, dopo uno spostamento a mano, i lati che si guardano.
+function latiAppartenenza(p, mp, q, mq) {
+  const spazio = Math.abs(q.y - p.y) - mp.h / 2;
+  if (q.x - mq.w / 2 - p.x >= 2 * CELLA && spazio >= CELLA) return { da: q.y > p.y ? "s" : "n", a: "w" };
+  return latiFra(p, q);
 }
 
 /* ---------- Percorsi delle frecce (GRA-03, GRA-12) ---------- */
@@ -182,6 +224,13 @@ function latiFra(p, q, da, a, usati = new Set()) {
     if (usati.has(a + l.a)) l.a = altro.lati[1];
   }
   return l;
+}
+// Due notizie della stessa riga con altre in mezzo: la freccia passa sotto la riga, invece di girare intorno a ognuna.
+function latiNellaRiga(ost, p, mp, q, mq) {
+  if (p.y !== q.y) return null;
+  const [a, ma, b, mb] = p.x < q.x ? [p, mp, q, mq] : [q, mq, p, mp];
+  const A = { x: a.x + ma.w / 2 + CELLA, y: p.y }, B = { x: b.x - mb.w / 2 - CELLA, y: p.y };
+  return A.x >= B.x || libero(ost, A, B) ? null : { da: "s", a: "s" };
 }
 // Ostacoli: rettangoli { x1, y1, x2, y2 } dei nodi.
 const dentro = (ost, x, y) => ost.some((r) => x >= r.x1 && x <= r.x2 && y >= r.y1 && y <= r.y2);
@@ -294,5 +343,5 @@ function postoEtichetta(pts, w) {
 
 // Per i test (Node); nel browser le funzioni restano globali per grafo.js.
 if (typeof module === "object") {
-  module.exports = { CELLA, snap, suPari, figli, scontra, riquadri, disponiRiquadri, albero, disponiAlbero, portePer, latiFra, libero, semplifica, percorso, postoEtichetta };
+  module.exports = { CELLA, snap, suPari, figli, scontra, riquadri, disponiRiquadri, albero, disponiAlbero, appartenenze, portePer, latiFra, latiNellaRiga, libero, semplifica, percorso, postoEtichetta };
 }

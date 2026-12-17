@@ -71,28 +71,72 @@ test("disponiRiquadri: i nodi fissati restano, i nuovi scendono finché non trov
   senzaSovrapposizioni(nuove, misure);
 });
 
-test("albero: radice a sinistra, un livello per colonna, il genitore a metà dei figli", () => {
-  const g = grafo({ sezioni: [{ id: "s1", genitore: null }], notizie: [{ id: "a", sezione: "s1" }, { id: "b", sezione: "s1" }, { id: "c", sezione: null }] });
-  const misure = misureDi(g);
-  const { pos, padre } = C.albero(g, misure);
-  assert.deepEqual(padre, { s1: "radice", a: "s1", b: "s1", c: "radice" });
-  assert.ok(pos.radice.x < pos.s1.x && pos.s1.x < pos.a.x);
-  assert.equal(pos.a.x, pos.b.x);
-  assert.equal(pos.s1.y, C.snap((pos.a.y + pos.b.y) / 2));
+// Due sezioni, la seconda con due sottosezioni, e due notizie direttamente sotto la radice.
+const esempio = () => grafo({
+  sezioni: [{ id: "s1", genitore: null }, { id: "s2", genitore: null }, { id: "s21", genitore: "s2" }, { id: "s22", genitore: "s2" }],
+  notizie: [["a", "s1"], ["b", "s1"], ["c", "s21"], ["d", "s21"], ["e", "s21"], ["f", "s22"], ["g", null], ["h", null]].map(([id, sezione]) => ({ id, sezione })),
+});
+const ostacoliDi = (pos, misure) => Object.keys(pos).map((id) => ({ x1: pos[id].x - misure[id].w / 2, x2: pos[id].x + misure[id].w / 2, y1: pos[id].y - misure[id].h / 2, y2: pos[id].y + misure[id].h / 2 }));
+const bordoSinistro = (pos, misure, id) => pos[id].x - misure[id].w / 2;
+
+test("albero: le notizie di una sezione in fila sotto di lei, rientrate, e la radice fra le righe", () => {
+  const g = esempio(), misure = misureDi(g), pos = C.albero(g, misure);
+  for (const [s, notizie] of [["s1", ["a", "b"]], ["s21", ["c", "d", "e"]], ["s22", ["f"]]]) {
+    assert.equal(bordoSinistro(pos, misure, notizie[0]), pos[s].x + 4 * CELLA);
+    notizie.forEach((n, i) => {
+      assert.equal(pos[n].y, pos[notizie[0]].y);
+      assert.ok(pos[n].y > pos[s].y);
+      if (i) assert.equal(pos[n].x - pos[notizie[i - 1]].x, NOTIZIA.w + 2 * CELLA);
+    });
+  }
+  assert.equal(bordoSinistro(pos, misure, "s21"), bordoSinistro(pos, misure, "s22"));
+  assert.ok(pos.s1.y < pos.radice.y && pos.radice.y < pos.s2.y && pos.s2.y < pos.s21.y && pos.s21.y < pos.s22.y && pos.s22.y < pos.g.y);
+  for (const p of Object.values(pos)) assert.ok(sullaGriglia(p.x) && sullaGriglia(p.y));
   senzaSovrapposizioni(pos, misure);
 });
 
-test("disponiAlbero: tutto da capo senza posizioni; poi un nodo nuovo non sposta gli altri", () => {
-  const g = grafo({ notizie: [{ id: "a", sezione: null }, { id: "b", sezione: null }] });
-  const misure = misureDi(g);
+test("appartenenze: dal lato di sotto (o di sopra, dalla radice) a quello sinistro con una curva, poi da notizia a notizia", () => {
+  const g = esempio(), misure = misureDi(g), pos = C.albero(g, misure), ost = ostacoliDi(pos, misure);
+  const frecce = C.appartenenze(g, misure, pos);
+  assert.deepEqual(frecce.map((f) => `${f.da}${f.lati.da}>${f.a}${f.lati.a}`).sort(), [
+    "ae>bw", "ce>dw", "de>ew", "ge>hw", "radicen>s1w", "radices>gw", "radices>s2w", "s1s>aw", "s21s>cw", "s22s>fw", "s2s>s21w", "s2s>s22w",
+  ].sort());
+  for (const { da, a, lati } of frecce) {
+    const pts = C.percorso(ost, C.portePer(pos[da], misure[da])[lati.da], lati.da, C.portePer(pos[a], misure[a])[lati.a], lati.a);
+    adAngoloRetto(pts);
+    assert.equal(pts.length, lati.da === "e" ? 2 : 3, `${da} > ${a}`);
+  }
+});
+
+test("appartenenze: una notizia spostata a mano fuori dalla riga riceve la sua freccia; niente doppioni con le frecce dell'utente", () => {
+  const g = esempio(), misure = misureDi(g), pos = C.albero(g, misure);
+  pos.d = { x: pos.d.x, y: pos.f.y + 20 * CELLA };
+  g.collegamenti.push({ id: "c1", da: "b", a: "a" });
+  const coppie = C.appartenenze(g, misure, pos).map((f) => `${f.da}>${f.a}`);
+  assert.ok(coppie.includes("s21>c") && coppie.includes("c>e") && coppie.includes("s21>d"));
+  assert.ok(coppie.includes("s1>a") && !coppie.includes("a>b"));
+});
+
+test("disponiAlbero: un nodo nuovo entra nella riga della sua sezione; quelli spostati a mano restano dove sono", () => {
+  const g = esempio(), misure = misureDi(g);
   const prima = C.disponiAlbero(g, misure, {});
-  assert.deepEqual(Object.keys(prima).sort(), ["a", "b", "radice"]);
-  const spostata = { ...prima, a: { x: prima.a.x, y: prima.a.y + 20 * CELLA, fissa: true } };
-  g.notizie.push({ id: "c", sezione: null });
-  const dopo = C.disponiAlbero(g, misureDi(g), spostata);
-  for (const id of ["radice", "a", "b"]) assert.deepEqual(dopo[id], spostata[id]);
-  assert.equal(dopo.c.x, prima.a.x);  // nella colonna dei fratelli
-  senzaSovrapposizioni(dopo, misureDi(g));
+  assert.deepEqual(Object.fromEntries(Object.entries(prima).map(([id, { x, y }]) => [id, { x, y }])), C.albero(g, misure));
+  // L'utente porta la sezione s1 in basso e "f" sopra il posto di "a": il contenuto di s1 la segue.
+  const s1 = { x: prima.s1.x, y: prima.s1.y + 60 * CELLA, fissa: true }, f = { x: prima.a.x, y: prima.a.y + 60 * CELLA, fissa: true };
+  g.notizie.push({ id: "n", sezione: "s1" });
+  const m = misureDi(g), dopo = C.disponiAlbero(g, m, { ...prima, s1, f });
+  assert.deepEqual([dopo.s1, dopo.f], [s1, f]);
+  assert.equal(dopo.a.x, prima.a.x);
+  assert.ok(dopo.a.y > f.y && dopo.b.y === dopo.a.y && dopo.n.y === dopo.a.y);  // la riga scende tutta insieme
+  assert.equal(dopo.n.x - dopo.b.x, NOTIZIA.w + 2 * CELLA);
+  senzaSovrapposizioni(dopo, m);
+});
+
+test("latiNellaRiga: sotto la riga solo se fra le due notizie ce n'è un'altra", () => {
+  const g = esempio(), misure = misureDi(g), pos = C.albero(g, misure), ost = ostacoliDi(pos, misure);
+  const lati = (a, b) => C.latiNellaRiga(ost, pos[a], misure[a], pos[b], misure[b]);
+  assert.deepEqual([lati("c", "e"), lati("e", "c")], [{ da: "s", a: "s" }, { da: "s", a: "s" }]);
+  assert.deepEqual([lati("c", "d"), lati("c", "f")], [null, null]);
 });
 
 test("latiFra: lati che si guardano; un lato già usato passa all'altro asse se i nodi non sono allineati", () => {

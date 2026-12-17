@@ -99,9 +99,11 @@ function elementi() {
   const radice = nodo({ id: "radice", label: G.nome, tipo: "radice", w: suPari(G.nome.length * 8.6 + 40), h: 2 * CELLA }, null);
   if (vista === "riquadri") radice.grabbable = false;
   for (const s of G.sezioni) nodo({ id: s.id, label: s.titolo, tipo: "sezione", colore: s.colore, w: suPari(s.titolo.length * 8 + 36), h: 2 * CELLA }, s.genitore || "radice");
+  const altezze = new Map(G.notizie.map((n) => [n, suPari(Math.ceil(notizia(n.id).titolo.length / 23) * 17 + 22)]));
   for (const n of G.notizie) {
-    const t = notizia(n.id).titolo;
-    nodo({ id: n.id, label: t, tipo: "notizia", w: 10 * CELLA, h: suPari(Math.ceil(t.length / 23) * 17 + 22) }, n.sezione || "radice");
+    // Nella vista a nodi le notizie di una sezione stanno in fila e sono alte tutte come la più alta.
+    const h = vista === "nodi" ? Math.max(...G.notizie.filter((x) => x.sezione === n.sezione).map((x) => altezze.get(x))) : altezze.get(n);
+    nodo({ id: n.id, label: notizia(n.id).titolo, tipo: "notizia", w: 10 * CELLA, h }, n.sezione || "radice");
   }
   return els;  // le frecce le disegna lo strato SVG
 }
@@ -133,8 +135,11 @@ function disegna({ adatta = false } = {}) {
   cy.add(elementi());
   cy.style(stile());
   for (const id of nodiScelti()) cy.getElementById(id).addClass("scelto");
-  const mancano = nodiDelGrafo().filter((n) => !posizioni()[n.id()]);
-  if (mancano.length) disponi();
+  const pos = posizioni(), daDisporre = nodiDelGrafo().map((n) => n.id()).filter((id) => !pos[id]?.fissa);
+  const m = misure(), rett = (id) => ({ ...pos[id], ...m[id] });
+  // Un titolo lungo alza tutte le notizie della sua sezione: se una ora tocca un altro nodo, si ridispone.
+  const tocca = (id) => G.visualizzazione === "nodi" && scontra(rett(id), Object.keys(pos).filter((k) => k !== id && m[k]).map(rett));
+  if (daDisporre.some((id) => !pos[id] || tocca(id))) disponi();
   else if (adatta) cy.fit(undefined, 40); else cy.viewport(vista);
   aggiornaTestata();
   ridisegna();
@@ -218,7 +223,10 @@ cy.on("viewport resize", aggiornaVista);
 // Ogni freccia esce dal centro di un lato e arriva al centro di un lato, sempre ad angolo retto sulle linee della
 // griglia, senza passare dentro i nodi.
 const porte = (id) => portePer(cy.getElementById(id).position(), dim(id));
-const latiAutomatici = (da, a, usati) => latiFra(cy.getElementById(da).position(), cy.getElementById(a).position(), da, a, usati);
+function latiAutomatici(da, a, usati) {
+  const p = cy.getElementById(da).position(), q = cy.getElementById(a).position();
+  return (G.visualizzazione === "nodi" && latiNellaRiga(ostacoli(), p, dim(da), q, dim(a))) || latiFra(p, q, da, a, usati);
+}
 // I lati di una freccia sono fissi: quelli scelti trascinandola o, se non li ha ancora in questa visualizzazione,
 // quelli automatici, fissati la prima volta che la freccia si disegna.
 function latiDi(c) {
@@ -255,9 +263,9 @@ function disegnaFrecce() {
   const ost = ostacoli();
   let s = "";
   if (G.visualizzazione === "nodi") {
-    // Appartenenza: freccia tratteggiata dal genitore, con i lati scelti ogni volta in base alle posizioni.
-    const coppie = [...G.sezioni.map((x) => [x.genitore || "radice", x.id]), ...G.notizie.map((n) => [n.sezione || "radice", n.id])];
-    for (const [p, f] of coppie) { const l = latiAutomatici(p, f); s += `<path class="f-appartenenza" marker-end="url(#punta-app)" d="${d(traccia(ost, p, l.da, f, l.a))}"/>`; }
+    // Appartenenza: frecce tratteggiate, con i lati scelti ogni volta in base alle posizioni.
+    const pos = Object.fromEntries(cy.nodes().map((n) => [n.id(), n.position()]));
+    for (const { da, a, lati: l } of appartenenze(G, misure(), pos)) s += `<path class="f-appartenenza" marker-end="url(#punta-app)" d="${d(traccia(ost, da, l.da, a, l.a))}"/>`;
   }
   const scelta = selezione?.tipo === "collegamento" ? selezione.id : null, inGruppo = new Set(frecceScelte());
   let maniglie = "";
@@ -486,6 +494,9 @@ function alterna(tipo, id) {
 // che resta (o sotto la radice); frecce tolte.
 async function togliElementi({ notizie = [], sezioni = [], frecce = [] }) {
   await modifica("togli", { notizie: notizie.map(numero), sezioni: sezioni.map(numero), collegamenti: frecce.map(numero) });
+  // Nella vista a nodi le righe si richiudono: si ridispone tutto tranne i nodi spostati a mano.
+  for (const [id, p] of Object.entries(G.posizioni.nodi)) if (!p.fissa) delete G.posizioni.nodi[id];
+  salva();
   selezione = null; disegna(); pannello();
 }
 const plurale = (n, uno, molti) => `${n} ${n === 1 ? uno : molti}`;
@@ -610,13 +621,17 @@ pannelloEl.addEventListener("input", (e) => {
 pannelloEl.addEventListener("change", async (e) => {
   const campo = e.target.dataset.campo, s = selezione;
   const val = e.target.value || null;
-  // Cambiando contenitore il nodo va spostato nel riquadro nuovo: nella vista a riquadri lo si ridispone.
+  // Cambiando contenitore il nodo va spostato nel riquadro nuovo: nella vista a riquadri lo si ridispone. Nella vista a
+  // nodi va nella riga nuova solo se non è stato spostato a mano.
+  const { riquadri, nodi } = G.posizioni;
   if (campo === "sezione") {
     await modifica(`notizie/${numero(s.id)}`, { sezione: val && numero(val) });
-    delete G.posizioni.riquadri[s.id];
+    delete riquadri[s.id];
+    if (!nodi[s.id]?.fissa) delete nodi[s.id];
   } else if (campo === "genitore") {
     await modifica(`sezioni/${numero(s.id)}`, { genitore: val && numero(val) });
-    for (const f of [s.id, ...discendenti(s.id)]) delete G.posizioni.riquadri[f];
+    for (const f of [s.id, ...discendenti(s.id)]) delete riquadri[f];
+    if (!nodi[s.id]?.fissa) delete nodi[s.id];
   } else if (campo === "titolo") { await modifica(`sezioni/${numero(s.id)}`, { titolo: e.target.value }); return; }
   else if (campo === "etichetta") { await modifica(`collegamenti/${numero(s.id)}`, { etichetta: e.target.value }); return; }
   else if (campo === "nome") { await manda("rinomina", new URLSearchParams({ nome: e.target.value })); return; }
@@ -699,8 +714,9 @@ risultati.addEventListener("click", async (e) => {
   const b = e.target.closest("button[data-id]"); if (!b) return;
   const sez = selezione?.tipo === "sezione" ? numero(selezione.id) : null;
   await modifica("notizie", { notizia: numero(b.dataset.id), sezione: sez });
-  cerca_.value = ""; chiudiRisultati(); disegna();
-  seleziona({ tipo: "notizia", id: b.dataset.id });
+  cerca_.value = ""; chiudiRisultati();
+  seleziona({ tipo: "notizia", id: b.dataset.id });  // prima del disegno: il riquadro laterale stringe la tela a cui si adatta
+  disegna();
 });
 
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => cy.style(stile()));

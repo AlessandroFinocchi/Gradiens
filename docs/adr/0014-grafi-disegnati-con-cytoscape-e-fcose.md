@@ -25,7 +25,8 @@ trascinamento dei nodi e lo zoom. Tutto il resto è codice dello script:
   arrotonda ai quadretti a partire dal punto in cui si è preso il nodo, e si ferma prima che due nodi si tocchino;
 - **disposizione** (`GRA-05`, `GRA-06`): nella vista a riquadri, in ogni contenitore gli elementi collegati vanno in
   colonne nel verso delle frecce e gli altri in una griglia sotto, dall'interno verso l'esterno; nella vista a nodi,
-  un albero orizzontale (colonne per livello, foglie una sotto l'altra, genitore a metà dei figli). Sono calcoli
+  un albero a rientri (il contenuto di ogni sezione sotto di lei e più a destra, le notizie in fila, la radice fra le
+  righe), così ogni freccia di appartenenza scende in una colonna libera e fa una sola curva. Sono calcoli
   deterministici: "Riordina" dà sempre lo stesso risultato. I nodi spostati a mano restano dove sono e quelli
   calcolati che finirebbero sopra un altro scendono fino al primo posto libero;
 - **vista e selezione** (`GRA-14`): spostamento della vista col tasto destro, rotella, riquadro di selezione col

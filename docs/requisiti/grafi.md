@@ -78,7 +78,7 @@ grafo si assegnano frecce in ingresso e in uscita. La disposizione dei nodi si f
     nodi si spostano e si cambiano trascinando l'estremità su un altro lato. Il percorso è automatico e un tratto si
     sposta trascinandolo (tolte le pieghe a doppio clic e il bottone "Nuova freccia da qui").
 13. **Etichette che non stanno** (10 dic): se nessun tratto della freccia è abbastanza lungo, l'etichetta non si mostra.
-14. **Albero orizzontale** (10 dic): nella vista a nodi la disposizione automatica è un albero da sinistra a destra (prima
+14. **Albero orizzontale** (10 dic; *superata dalla decisione 19*): nella vista a nodi la disposizione automatica è un albero da sinistra a destra (prima
     era sparsa). I nodi spostati a mano restano dove sono; un nodo nuovo va sotto i suoi fratelli, nel primo spazio
     libero.
 15. **Vista e selezione** (10 dic): il tasto destro trascinato sposta la vista; il sinistro trascinato sullo spazio
@@ -94,6 +94,12 @@ grafo si assegnano frecce in ingresso e in uscita. La disposizione dei nodi si f
 18. **Dove va una notizia cercata** (10 dic, punto 1 delle scelte di dettaglio): nella sezione selezionata; se è
     selezionata una notizia, niente o più elementi, nella radice. Scelta dell'utente: lasciare la regola semplice invece
     di mettere la notizia nella sezione della notizia selezionata.
+19. **Albero a rientri** (17 dic, da un disegno dell'utente): nella vista a nodi le notizie di una sezione stanno in fila,
+    in orizzontale, sotto la sezione e rientrate a destra, tutte della stessa grandezza (lati sempre pari in quadretti).
+    Le frecce di appartenenza scendono dal lato inferiore e arrivano al lato sinistro con una sola curva; dalla radice
+    partono sia da sopra sia da sotto. Nella riga la freccia passa da una notizia alla successiva. I nodi mai spostati si
+    ridispongono a ogni aggiunta, perché una notizia in più può alzare la riga e spostare quelle sotto; quelli spostati
+    a mano restano fermi. I grafi già salvati tengono la disposizione vecchia fino alla prima aggiunta o a "Riordina".
 
 Fase 1 chiusa il 25 novembre 2026: i requisiti sono nel PRD (sezione 8.1, codici `GRA-*`) e in CONTEXT.md.
 
